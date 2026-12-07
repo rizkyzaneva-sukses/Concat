@@ -13,6 +13,8 @@ import { Pane, PaneHeader } from "pane.slint";
 import { PaneKind, PaneSwitcher } from "pane-switcher.slint";
 import { ClipKind, StageGuideData, StageItemData } from "../timeline/model.slint";
 import { ContextMenu, MenuMetrics, MenuRow } from "../primitives/context-menu.slint";
+import { SafeZoneOverlay } from "safe-zone-overlay.slint";
+import { TeamAi } from "../dialogs/team-ai.slint";
 
 // The programme monitor: a header that says what the output is, a stage on a
 // sunken viewport, and a transport tray under it in three parts — timecode on
@@ -1081,6 +1083,21 @@ export component PreviewPane inherits Rectangle {
                     source: root.frame;
                     image-fit: contain;
                 }
+
+                // Social safe-zone guide (TikTok, IG Reels, YT Shorts) drawn
+                // directly over the video frame without taking pointer events.
+                SafeZoneOverlay {
+                    x: 0;
+                    y: 0;
+                    width: parent.width;
+                    height: parent.height;
+                    mode: TeamAi.safe-zone;
+                    margin-top: TeamAi.safe-top;
+                    margin-bottom: TeamAi.safe-bottom;
+                    margin-left: TeamAi.safe-left;
+                    margin-right: TeamAi.safe-right;
+                    badge-text: TeamAi.safe-label;
+                }
             }
 
             // The selection, over the stage and the same size as it. A
@@ -1335,6 +1352,17 @@ export component PreviewPane inherits Rectangle {
                     horizontal-stretch: 1;
                     spacing: 6px;
                     alignment: end;
+
+                    if root.width >= 536px: VerticalLayout {
+                        alignment: center;
+                        Select {
+                            snug: true;
+                            width: self.natural-width;
+                            current: TeamAi.safe-zone;
+                            options: ["Safe: Off", "TikTok", "IG Reels", "YT Shorts"];
+                            changed(index) => { TeamAi.safe-zone-changed(index); }
+                        }
+                    }
 
                     if root.width >= 536px: VerticalLayout {
                         alignment: center;

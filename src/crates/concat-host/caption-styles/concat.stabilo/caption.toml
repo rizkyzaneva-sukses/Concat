@@ -1,0 +1,68 @@
+# Bold uppercase captions with a neon yellow stabilo highlighter box on the
+# spoken word and an electric cyan accent on keywords.
+format = 1
+
+[caption]
+id = "concat.stabilo"
+[caption.names]
+en = "Stabilo"
+id = "Stabilo Kuning"
+
+# The line its card shows, saying what the style does, by language.
+[caption.samples]
+ar = "تظليل أصفر\nلكل كلمة"
+az = "Hər sözə sarı\nmarker vurğusu"
+bn = "প্রতিটি শব্দে হলুদ\nহাইলাইটার বাক্স"
+de = "Leuchtend gelb\nauf jedem Wort"
+en = "Yellow marker\non every word"
+es = "Resaltador amarillo\nen cada palabra"
+fa = "هایلایت زرد\nروی هر کلمه"
+fr = "Surligneur jaune\nsur chaque mot"
+he = "מרקר צהוב\nעל כל מילה"
+hi = "हर शब्द पर\nपीला हाइलाइटर"
+hr = "Žuti marker\nna svakoj riječi"
+hu = "Sárga kiemelő\nminden szón"
+id = "Stabilo kuning\ndi tiap kata"
+it = "Evidenziatore giallo\nsu ogni parola"
+ja = "話す言葉に\n黄色マーカー"
+ko = "말하는 단어마다\n노란 형광펜"
+nl = "Gele markeerstift\nop elk woord"
+pl = "Żółty zakreślacz\nna każdym słowie"
+"pt-BR" = "Marca-texto amarelo\nem cada palavra"
+ru = "Жёлтый маркер\nна каждом слове"
+th = "ไฮไลต์สีเหลือง\nบนทุกคำพูด"
+tr = "Her kelimede\nsarı fosforlu kalem"
+uk = "Жовтий маркер\nна кожному слові"
+ur = "ہر لفظ پر\nپیلا ہائی لائٹر"
+vi = "Bút nhớ vàng\ntrên từng từ"
+"zh-Hans" = "每个词都有\n荧光黄高亮"
+"zh-TW" = "每個詞都有\n螢光黃高亮"
+
+[layout]
+chars_per_line = 22
+lines = 1
+words_per_line = 3
+max_seconds = 2.5
+
+[look]
+font_family = "Hanken Grotesk"
+font_weight = 900
+case = "upper"
+color = "#ffffff"
+outline = "#000000"
+outline_width = 0.006
+shadow = true
+plate_radius = 0.014
+
+[words.spoken]
+plate = "#facc15"
+color = "#111111"
+scale = 1.08
+
+[words.keyword]
+color = "#38bdf8"
+scale = 1.06
+
+[motion]
+kind = "pop"
+seconds = 0.14

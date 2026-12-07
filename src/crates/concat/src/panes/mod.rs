@@ -26,6 +26,7 @@ pub mod settings;
 pub mod sounds;
 pub mod speech;
 pub mod start;
+pub mod team_ai;
 pub mod timeline;
 pub mod voiceover;
 
@@ -56,6 +57,8 @@ pub enum Msg {
     Voiceover(voiceover::VoiceoverMsg),
     /// To the library's Audio page.
     Sounds(sounds::SoundsMsg),
+    /// To Team & AI Studio, startup update prompt, safe zone, and audio speed tools.
+    TeamAi(team_ai::TeamAiMsg),
 }
 
 /// What a message says in the log: the activity trail of what the person
@@ -74,6 +77,7 @@ pub fn activity(msg: &Msg) -> Option<Activity> {
     use relink::RelinkMsg;
     use settings::SettingsMsg;
     use speech::SpeechMsg;
+    use team_ai::TeamAiMsg;
     use timeline::TimelineMsg;
 
     match msg {
@@ -87,6 +91,11 @@ pub fn activity(msg: &Msg) -> Option<Activity> {
         | Msg::Export(ExportMsg::Progress { .. })
         | Msg::Captions(CaptionsMsg::Progress(_))
         | Msg::Speech(SpeechMsg::Progress(_))
+        | Msg::TeamAi(
+            TeamAiMsg::UpdateProgress { .. }
+            | TeamAiMsg::ElevenLabsKeyEdited(_)
+            | TeamAiMsg::AiKeyEdited(_),
+        )
         | Msg::Settings(SettingsMsg::ModelProgress { .. } | SettingsMsg::InstallProgress { .. }) => {
             return None;
         }

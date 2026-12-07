@@ -19,7 +19,11 @@
 //! Nothing here knows about a window. Long work reports through callbacks
 //! and cancels through flags, and the caller decides which thread it runs on.
 
+pub mod ai_assistant;
+pub mod auto_duck;
+pub mod auto_silence;
 pub mod awake;
+pub mod brand_kit;
 pub mod brush;
 pub mod capcut;
 pub mod caption_styles;
@@ -31,6 +35,7 @@ pub mod cutout;
 pub mod dirs;
 #[cfg(test)]
 mod earlier_project_tests;
+pub mod elevenlabs;
 pub mod enhance;
 pub mod export;
 pub mod export_apart;

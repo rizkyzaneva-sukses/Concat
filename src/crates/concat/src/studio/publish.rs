@@ -67,6 +67,7 @@ impl Studio {
         self.publish_lanes(app, models);
         self.publish_chrome(app, models);
         self.publish_dock(app, models);
+        self.team_ai.publish(app, self);
     }
 
     /// The bin's cards and nothing else: what the scrub copies' progress

@@ -1,0 +1,679 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 Concat contributors
+
+import { Theme } from "../theme/theme.slint";
+import { Glyph } from "../icons.slint";
+import {
+    Button,
+    DialogSection,
+    Field,
+    Modal,
+    Progress,
+} from "../primitives/modal.slint";
+import { SegmentedControl } from "../primitives/segmented-control.slint";
+import { Select } from "../primitives/select.slint";
+import { PaneScroll } from "../workspace/pane.slint";
+
+/// Shared state and actions for Team distribution (auto-update + brand kit),
+/// Safe Zone guide overlay, Audio speed tools (Auto Cut Silence + Auto Duck
+/// BGM), ElevenLabs Pro VO, and AI Caption/Hook Assistant.
+export global TeamAi {
+    // ── Startup Update Prompt ──
+    in-out property <bool> update-open: false;
+    in property <string> update-version: "";
+    in property <string> update-published: "";
+    in property <string> update-notes: "";
+    in property <bool> update-installing: false;
+    in property <float> update-progress: 0.0;
+    in property <string> update-transferred: "";
+    in property <bool> update-can-install: true;
+    in property <string> update-note: "";
+    callback update-install();
+    callback update-cancel();
+    callback update-dismiss();
+    callback update-check-now();
+
+    // ── Preview Safe Zone Guide Overlay ──
+    /// 0 Off, 1 TikTok, 2 IG Reels, 3 YT Shorts.
+    in-out property <int> safe-zone: 0;
+    in property <float> safe-top: 0.11;
+    in property <float> safe-bottom: 0.24;
+    in property <float> safe-left: 0.05;
+    in property <float> safe-right: 0.16;
+    in property <string> safe-label: "";
+    callback safe-zone-changed(index: int);
+
+    // ── Team & AI Studio Sheet ──
+    in-out property <bool> open: false;
+    /// 0 ElevenLabs VO, 1 AI Caption & Hook, 2 Audio Tools, 3 Team & API.
+    in-out property <int> tab: 0;
+    callback open-sheet();
+    callback close-sheet();
+    callback tab-changed(index: int);
+
+    // ── ElevenLabs VO ──
+    in-out property <string> vo-script: "";
+    in property <[string]> vo-voice-names;
+    in-out property <int> vo-voice-index: 0;
+    in-out property <bool> vo-auto-stabilo: true;
+    in property <bool> vo-loading-voices: false;
+    in property <bool> vo-generating: false;
+    in property <string> vo-status: "";
+    callback vo-script-edited(text: string);
+    callback vo-load-voices();
+    callback vo-voice-changed(index: int);
+    callback vo-auto-stabilo-toggled(on: bool);
+    callback vo-generate();
+
+    // ── AI Caption Cleanup & Hook / B-Roll Assistant ──
+    in property <bool> ai-busy: false;
+    in property <string> ai-status: "";
+    in property <string> ai-output: "";
+    callback ai-cleanup-captions();
+    callback ai-suggest-hooks();
+
+    // ── Audio Speed Tools ──
+    in property <bool> audio-busy: false;
+    in property <string> audio-status: "";
+    /// 0 Tight (Cepat), 1 Natural, 2 Loose (Longgar).
+    in-out property <int> silence-preset: 0;
+    /// Ducking depth index: 0 = -10 dB, 1 = -14 dB, 2 = -18 dB.
+    in-out property <int> duck-depth: 1;
+    callback silence-preset-changed(index: int);
+    callback duck-depth-changed(index: int);
+    callback run-auto-silence();
+    callback run-auto-duck();
+
+    // ── Team & API Configuration (stored locally in settings.json) ──
+    in-out property <string> update-server-url: "";
+    in-out property <string> brand-kit-url: "";
+    in property <bool> brand-syncing: false;
+    in property <string> brand-status: "";
+    in-out property <string> elevenlabs-api-key: "";
+    in-out property <string> elevenlabs-base-url: "";
+    in-out property <string> elevenlabs-model: "";
+    /// 0 Gemini, 1 OpenAI-Compatible.
+    in-out property <int> ai-provider: 0;
+    in-out property <string> ai-api-key: "";
+    in-out property <string> ai-model: "";
+    in-out property <string> ai-base-url: "";
+    callback update-server-edited(text: string);
+    callback brand-kit-url-edited(text: string);
+    callback sync-brand-kit();
+    callback elevenlabs-key-edited(text: string);
+    callback elevenlabs-base-edited(text: string);
+    callback elevenlabs-model-edited(text: string);
+    callback ai-provider-changed(index: int);
+    callback ai-key-edited(text: string);
+    callback ai-model-edited(text: string);
+    callback ai-base-edited(text: string);
+}
+
+/// Startup modal announcing a new team release with scrollable changelog and
+/// 1-click update installation.
+export component UpdatePromptDialog inherits Modal {
+    open: TeamAi.update-open;
+    title: "Update Tersedia · " + TeamAi.update-version;
+    note: TeamAi.update-published;
+    glyph: Glyph.import;
+    dismissable: !TeamAi.update-installing;
+    surface-width: 480px;
+    closed => { TeamAi.update-dismiss(); }
+
+    VerticalLayout {
+        padding: 16px;
+        spacing: 12px;
+
+        Text {
+            text: "Versi terbaru Concat siap dipasang untuk tim. Klik Update Sekarang untuk download dan pasang otomatis.";
+            color: Theme.fg;
+            font-size: Theme.fs-prose;
+            wrap: word-wrap;
+        }
+
+        Rectangle {
+            height: 180px;
+            border-radius: Theme.r;
+            background: Theme.well;
+            border-width: 1px;
+            border-color: Theme.line;
+
+            PaneScroll {
+                x: 0;
+                y: 0;
+                width: parent.width;
+                height: parent.height;
+
+                VerticalLayout {
+                    padding: 12px;
+                    spacing: 6px;
+
+                    Text {
+                        text: "Apa yang baru:";
+                        color: Theme.fg;
+                        font-size: Theme.fs;
+                        font-weight: Theme.weight-title;
+                    }
+
+                    Text {
+                        text: TeamAi.update-notes != ""
+                            ? TeamAi.update-notes
+                            : "Perbaikan stabilitas dan peningkatan performa terbaru.";
+                        color: Theme.fg-muted;
+                        font-size: Theme.fs-prose;
+                        wrap: word-wrap;
+                    }
+                }
+            }
+        }
+
+        if TeamAi.update-note != "": Text {
+            text: TeamAi.update-note;
+            color: Theme.fg-muted;
+            font-size: Theme.fs-sm;
+            wrap: word-wrap;
+        }
+
+        if TeamAi.update-installing: VerticalLayout {
+            spacing: 6px;
+
+            Progress {
+                value: TeamAi.update-progress;
+            }
+
+            Text {
+                text: TeamAi.update-transferred;
+                color: Theme.fg-muted;
+                font-family: Theme.font-technical;
+                font-size: Theme.fs-sm;
+            }
+        }
+
+        HorizontalLayout {
+            spacing: 8px;
+            alignment: end;
+
+            if !TeamAi.update-installing: Button {
+                label: "Nanti";
+                ghost: true;
+                clicked => { TeamAi.update-dismiss(); }
+            }
+
+            if !TeamAi.update-installing: Button {
+                label: "Update Sekarang";
+                glyph: Glyph.import;
+                primary: true;
+                enabled: TeamAi.update-can-install;
+                clicked => { TeamAi.update-install(); }
+            }
+
+            if TeamAi.update-installing: Button {
+                label: "Batalkan";
+                glyph: Glyph.close;
+                ghost: true;
+                clicked => { TeamAi.update-cancel(); }
+            }
+        }
+    }
+}
+
+/// Main Team & AI Studio modal accessible in 1 click from the title bar.
+export component TeamAiDialog inherits Modal {
+    open: TeamAi.open;
+    title: "Team & AI Studio";
+    glyph: Glyph.sparkle;
+    surface-width: 580px;
+    surface-height: 540px;
+    closed => { TeamAi.close-sheet(); }
+
+    VerticalLayout {
+        vertical-stretch: 1;
+
+        Rectangle {
+            height: 44px;
+            background: Theme.panel;
+
+            HorizontalLayout {
+                padding-left: 14px;
+                padding-right: 14px;
+                alignment: center;
+
+                SegmentedControl {
+                    tabs: true;
+                    options: ["ElevenLabs VO", "AI Caption & Hook", "Audio Tools", "Team & API"];
+                    current: TeamAi.tab;
+                    changed(index) => { TeamAi.tab-changed(index); }
+                }
+            }
+
+            Rectangle {
+                y: parent.height - 1px;
+                height: 1px;
+                background: Theme.line;
+            }
+        }
+
+        PaneScroll {
+            vertical-stretch: 1;
+
+            // ── Tab 0: ElevenLabs Pro VO + Auto-Sync Stabilo ──
+            if TeamAi.tab == 0: VerticalLayout {
+                DialogSection {
+                    first: true;
+                    ruled: false;
+                    title: "ElevenLabs Pro VO";
+                    hint: "Generate voiceover profesional lalu masukkan audio + subtitle Stabilo sinkron 100% langsung ke timeline.";
+
+                    VerticalLayout {
+                        spacing: 10px;
+
+                        HorizontalLayout {
+                            spacing: 8px;
+
+                            Select {
+                                horizontal-stretch: 1;
+                                options: TeamAi.vo-voice-names;
+                                current: TeamAi.vo-voice-index;
+                                placeholder: "Klik Muat Voices untuk mengambil daftar voice";
+                                enabled: TeamAi.vo-voice-names.length > 0 && !TeamAi.vo-generating;
+                                changed(index) => { TeamAi.vo-voice-changed(index); }
+                            }
+
+                            Button {
+                                label: TeamAi.vo-loading-voices ? "Memuat..." : "Muat Voices";
+                                glyph: Glyph.reset;
+                                enabled: !TeamAi.vo-loading-voices && !TeamAi.vo-generating;
+                                clicked => { TeamAi.vo-load-voices(); }
+                            }
+                        }
+
+                        Rectangle {
+                            height: 130px;
+                            border-radius: Theme.r;
+                            background: Theme.field;
+                            border-width: 1px;
+                            border-color: Theme.line;
+
+                            script-input := TextInput {
+                                x: 10px;
+                                y: 8px;
+                                width: parent.width - 20px;
+                                height: parent.height - 16px;
+                                text: TeamAi.vo-script;
+                                color: Theme.fg;
+                                font-size: Theme.fs-prose;
+                                wrap: word-wrap;
+                                single-line: false;
+                                edited => { TeamAi.vo-script-edited(self.text); }
+                            }
+
+                            if TeamAi.vo-script == "": Text {
+                                x: 10px;
+                                y: 8px;
+                                width: parent.width - 20px;
+                                text: "Tulis naskah VO 16-20 detik di sini...";
+                                color: Theme.fg-dim;
+                                font-size: Theme.fs-prose;
+                                wrap: word-wrap;
+                            }
+                        }
+
+                        HorizontalLayout {
+                            spacing: 8px;
+
+                            Button {
+                                label: TeamAi.vo-auto-stabilo
+                                    ? "Auto-Subtitle Stabilo: ON"
+                                    : "Auto-Subtitle Stabilo: OFF";
+                                glyph: Glyph.check;
+                                ghost: !TeamAi.vo-auto-stabilo;
+                                clicked => { TeamAi.vo-auto-stabilo-toggled(!TeamAi.vo-auto-stabilo); }
+                            }
+
+                            Rectangle { horizontal-stretch: 1; }
+
+                            Button {
+                                label: TeamAi.vo-generating ? "Generating VO..." : "Generate VO";
+                                glyph: Glyph.sparkle;
+                                primary: true;
+                                enabled: !TeamAi.vo-generating;
+                                clicked => { TeamAi.vo-generate(); }
+                            }
+                        }
+
+                        if TeamAi.vo-status != "": Text {
+                            text: TeamAi.vo-status;
+                            color: Theme.fg-muted;
+                            font-size: Theme.fs-sm;
+                            wrap: word-wrap;
+                        }
+                    }
+                }
+            }
+
+            // ── Tab 1: AI Caption Cleanup, Auto-Keyword & Hook / B-Roll ──
+            if TeamAi.tab == 1: VerticalLayout {
+                DialogSection {
+                    first: true;
+                    ruled: false;
+                    title: "AI Caption & Hook Assistant";
+                    hint: "Rapikan ejaan Bahasa Indonesia + tandai kata kunci Stabilo otomatis, atau minta rekomendasi Hook 3 detik & B-Roll dari transkrip timeline.";
+
+                    VerticalLayout {
+                        spacing: 10px;
+
+                        HorizontalLayout {
+                            spacing: 8px;
+
+                            Button {
+                                label: TeamAi.ai-busy ? "Memproses AI..." : "AI Rapikan & Auto-Keyword";
+                                glyph: Glyph.sparkle;
+                                primary: true;
+                                enabled: !TeamAi.ai-busy;
+                                clicked => { TeamAi.ai-cleanup-captions(); }
+                            }
+
+                            Button {
+                                label: "AI Hook & B-Roll";
+                                glyph: Glyph.film;
+                                enabled: !TeamAi.ai-busy;
+                                clicked => { TeamAi.ai-suggest-hooks(); }
+                            }
+                        }
+
+                        if TeamAi.ai-status != "": Text {
+                            text: TeamAi.ai-status;
+                            color: Theme.fg-muted;
+                            font-size: Theme.fs-sm;
+                            wrap: word-wrap;
+                        }
+
+                        if TeamAi.ai-output != "": Rectangle {
+                            height: 230px;
+                            border-radius: Theme.r;
+                            background: Theme.well;
+                            border-width: 1px;
+                            border-color: Theme.line;
+
+                            PaneScroll {
+                                x: 0;
+                                y: 0;
+                                width: parent.width;
+                                height: parent.height;
+
+                                VerticalLayout {
+                                    padding: 12px;
+
+                                    Text {
+                                        text: TeamAi.ai-output;
+                                        color: Theme.fg;
+                                        font-size: Theme.fs-prose;
+                                        wrap: word-wrap;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // ── Tab 2: Audio Speed Tools (Auto Cut Silence + Auto Duck BGM) ──
+            if TeamAi.tab == 2: VerticalLayout {
+                DialogSection {
+                    first: true;
+                    title: "Auto Cut Silence (1-Klik)";
+                    hint: "Pilih klip talking-head / VO di timeline, lalu potong otomatis semua jeda hening dan napas panjang.";
+
+                    VerticalLayout {
+                        spacing: 10px;
+
+                        SegmentedControl {
+                            options: ["Cepat (TikTok)", "Natural", "Longgar"];
+                            current: TeamAi.silence-preset;
+                            changed(index) => { TeamAi.silence-preset-changed(index); }
+                        }
+
+                        HorizontalLayout {
+                            alignment: start;
+
+                            Button {
+                                label: TeamAi.audio-busy ? "Menganalisis..." : "Auto Cut Silence Sekarang";
+                                glyph: Glyph.razor;
+                                primary: true;
+                                enabled: !TeamAi.audio-busy;
+                                clicked => { TeamAi.run-auto-silence(); }
+                            }
+                        }
+                    }
+                }
+
+                DialogSection {
+                    title: "Auto Ducking BGM";
+                    hint: "Pilih klip musik latar (BGM) di timeline. Volume musik otomatis mengecil halus saat ada suara pembicara/VO lalu naik lagi saat jeda.";
+
+                    VerticalLayout {
+                        spacing: 10px;
+
+                        SegmentedControl {
+                            options: ["-10 dB (Halus)", "-14 dB (Standar)", "-18 dB (Dalam)"];
+                            current: TeamAi.duck-depth;
+                            changed(index) => { TeamAi.duck-depth-changed(index); }
+                        }
+
+                        HorizontalLayout {
+                            alignment: start;
+
+                            Button {
+                                label: TeamAi.audio-busy ? "Menganalisis..." : "Auto Duck BGM Sekarang";
+                                glyph: Glyph.music;
+                                primary: true;
+                                enabled: !TeamAi.audio-busy;
+                                clicked => { TeamAi.run-auto-duck(); }
+                            }
+                        }
+
+                        if TeamAi.audio-status != "": Text {
+                            text: TeamAi.audio-status;
+                            color: Theme.fg-muted;
+                            font-size: Theme.fs-sm;
+                            wrap: word-wrap;
+                        }
+                    }
+                }
+            }
+
+            // ── Tab 3: Team Distribution, Brand Kit & API Keys ──
+            if TeamAi.tab == 3: VerticalLayout {
+                DialogSection {
+                    first: true;
+                    title: "Update & Brand Kit Tim";
+                    hint: "Kosongkan Update Server URL untuk memakai GitHub Releases repo tim. Brand Kit Sync mengunduh font, logo, preset Stabilo & SFX tim otomatis.";
+
+                    VerticalLayout {
+                        spacing: 8px;
+
+                        Text {
+                            text: "Custom Update Server URL (opsional)";
+                            color: Theme.fg-muted;
+                            font-size: Theme.fs-sm;
+                        }
+                        HorizontalLayout {
+                            spacing: 8px;
+
+                            Field {
+                                horizontal-stretch: 1;
+                                technical: true;
+                                value: TeamAi.update-server-url;
+                                placeholder: "Default: GitHub Releases rizkyzaneva-sukses/Concat";
+                                edited(text) => { TeamAi.update-server-edited(text); }
+                            }
+
+                            Button {
+                                label: "Cek Update";
+                                glyph: Glyph.import;
+                                clicked => { TeamAi.update-check-now(); }
+                            }
+                        }
+
+                        Text {
+                            text: "Team Brand Kit URL (brand-kit.json)";
+                            color: Theme.fg-muted;
+                            font-size: Theme.fs-sm;
+                        }
+                        HorizontalLayout {
+                            spacing: 8px;
+
+                            Field {
+                                horizontal-stretch: 1;
+                                technical: true;
+                                value: TeamAi.brand-kit-url;
+                                placeholder: "Default: brand-kit.json dari repo tim";
+                                edited(text) => { TeamAi.brand-kit-url-edited(text); }
+                            }
+
+                            Button {
+                                label: TeamAi.brand-syncing ? "Syncing..." : "Sync Brand Kit";
+                                glyph: Glyph.reset;
+                                enabled: !TeamAi.brand-syncing;
+                                clicked => { TeamAi.sync-brand-kit(); }
+                            }
+                        }
+
+                        if TeamAi.brand-status != "": Text {
+                            text: TeamAi.brand-status;
+                            color: Theme.fg-muted;
+                            font-size: Theme.fs-sm;
+                            wrap: word-wrap;
+                        }
+                    }
+                }
+
+                DialogSection {
+                    title: "ElevenLabs API (VO Profesional)";
+                    hint: "Disimpan lokal di perangkat ini saja (settings.json), tidak pernah masuk ke file proyek.";
+
+                    VerticalLayout {
+                        spacing: 8px;
+
+                        Text {
+                            text: "ElevenLabs API Key";
+                            color: Theme.fg-muted;
+                            font-size: Theme.fs-sm;
+                        }
+                        Field {
+                            technical: true;
+                            secret: true;
+                            value: TeamAi.elevenlabs-api-key;
+                            placeholder: "sk_...";
+                            edited(text) => { TeamAi.elevenlabs-key-edited(text); }
+                        }
+
+                        HorizontalLayout {
+                            spacing: 8px;
+
+                            VerticalLayout {
+                                horizontal-stretch: 1;
+                                spacing: 4px;
+                                Text {
+                                    text: "Model ID";
+                                    color: Theme.fg-muted;
+                                    font-size: Theme.fs-sm;
+                                }
+                                Field {
+                                    technical: true;
+                                    value: TeamAi.elevenlabs-model;
+                                    placeholder: "eleven_multilingual_v2";
+                                    edited(text) => { TeamAi.elevenlabs-model-edited(text); }
+                                }
+                            }
+
+                            VerticalLayout {
+                                horizontal-stretch: 1;
+                                spacing: 4px;
+                                Text {
+                                    text: "Proxy Base URL (opsional)";
+                                    color: Theme.fg-muted;
+                                    font-size: Theme.fs-sm;
+                                }
+                                Field {
+                                    technical: true;
+                                    value: TeamAi.elevenlabs-base-url;
+                                    placeholder: "https://api.elevenlabs.io";
+                                    edited(text) => { TeamAi.elevenlabs-base-edited(text); }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                DialogSection {
+                    title: "AI Assistant API (Cleanup, Auto-Keyword & Hook)";
+                    hint: "Mendukung Google Gemini (sangat hemat, ~Rp 4/video) atau API OpenAI-compatible (OpenAI / DeepSeek / OpenRouter / Proxy Tim).";
+
+                    VerticalLayout {
+                        spacing: 8px;
+
+                        SegmentedControl {
+                            options: ["Google Gemini", "OpenAI-Compatible"];
+                            current: TeamAi.ai-provider;
+                            changed(index) => { TeamAi.ai-provider-changed(index); }
+                        }
+
+                        Text {
+                            text: "AI API Key";
+                            color: Theme.fg-muted;
+                            font-size: Theme.fs-sm;
+                        }
+                        Field {
+                            technical: true;
+                            secret: true;
+                            value: TeamAi.ai-api-key;
+                            placeholder: TeamAi.ai-provider == 0 ? "AIza..." : "sk-...";
+                            edited(text) => { TeamAi.ai-key-edited(text); }
+                        }
+
+                        HorizontalLayout {
+                            spacing: 8px;
+
+                            VerticalLayout {
+                                horizontal-stretch: 1;
+                                spacing: 4px;
+                                Text {
+                                    text: "Model";
+                                    color: Theme.fg-muted;
+                                    font-size: Theme.fs-sm;
+                                }
+                                Field {
+                                    technical: true;
+                                    value: TeamAi.ai-model;
+                                    placeholder: TeamAi.ai-provider == 0
+                                        ? "gemini-2.5-flash-lite"
+                                        : "gpt-4o-mini";
+                                    edited(text) => { TeamAi.ai-model-edited(text); }
+                                }
+                            }
+
+                            VerticalLayout {
+                                horizontal-stretch: 1;
+                                spacing: 4px;
+                                Text {
+                                    text: "Base URL (opsional)";
+                                    color: Theme.fg-muted;
+                                    font-size: Theme.fs-sm;
+                                }
+                                Field {
+                                    technical: true;
+                                    value: TeamAi.ai-base-url;
+                                    placeholder: TeamAi.ai-provider == 0
+                                        ? "https://generativelanguage.googleapis.com"
+                                        : "https://api.openai.com";
+                                    edited(text) => { TeamAi.ai-base-edited(text); }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

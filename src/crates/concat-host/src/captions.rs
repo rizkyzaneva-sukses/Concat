@@ -25,6 +25,144 @@ pub const CAPTION_OFFSETS: [f64; 3] = [0.35, 0.0, -0.35];
 /// small, medium, large.
 pub const CAPTION_SIZES: [f64; 3] = [0.04, 0.05, 0.065];
 
+/// Minimum caption cap-height fraction on vertical (portrait) frames such as 9:16.
+pub const CAPTION_MIN_SIZE_PORTRAIT: f64 = 0.036;
+
+/// Maximum caption cap-height fraction on vertical (portrait) frames such as 9:16.
+pub const CAPTION_MAX_SIZE_PORTRAIT: f64 = 0.062;
+
+/// Minimum caption cap-height fraction on horizontal (landscape) frames such as 16:9.
+pub const CAPTION_MIN_SIZE_LANDSCAPE: f64 = 0.040;
+
+/// Maximum caption cap-height fraction on horizontal (landscape) frames such as 16:9.
+pub const CAPTION_MAX_SIZE_LANDSCAPE: f64 = 0.072;
+
+/// Minimum caption cap-height fraction on square frames such as 1:1.
+pub const CAPTION_MIN_SIZE_SQUARE: f64 = 0.038;
+
+/// Maximum caption cap-height fraction on square frames such as 1:1.
+pub const CAPTION_MAX_SIZE_SQUARE: f64 = 0.065;
+
+/// Highest safe vertical caption offset on portrait frames (clears top status bar and feed tabs).
+pub const CAPTION_SAFE_TOP_PORTRAIT: f64 = -0.34;
+
+/// Lowest safe vertical caption offset on portrait frames (clears TikTok/Reels/Shorts bottom UI).
+pub const CAPTION_SAFE_BOTTOM_PORTRAIT: f64 = 0.24;
+
+/// Highest safe vertical caption offset on landscape and square frames.
+pub const CAPTION_SAFE_TOP_LANDSCAPE: f64 = -0.40;
+
+/// Lowest safe vertical caption offset on landscape and square frames.
+pub const CAPTION_SAFE_BOTTOM_LANDSCAPE: f64 = 0.38;
+
+/// Safe horizontal text wrap width on portrait frames to keep clear of side engagement buttons.
+pub const CAPTION_SAFE_MAX_WIDTH_PORTRAIT: f64 = 0.80;
+
+/// Safe horizontal text wrap width on landscape and square frames.
+pub const CAPTION_SAFE_MAX_WIDTH_LANDSCAPE: f64 = 0.90;
+
+/// Default portrait cap-height fraction used when a requested size is non-positive or non-finite.
+const DEFAULT_SIZE_PORTRAIT: f64 = 0.046;
+
+/// Default square cap-height fraction used when a requested size is non-positive or non-finite.
+const DEFAULT_SIZE_SQUARE: f64 = 0.048;
+
+/// Default landscape cap-height fraction used when a requested size is non-positive or non-finite.
+const DEFAULT_SIZE_LANDSCAPE: f64 = 0.052;
+
+/// Scales and clamps a requested caption cap-height fraction (`requested_size`) so
+/// subtitles stay legible and proportional across 9:16 portrait, 1:1 square, and
+/// 16:9 landscape frames. Degenerate dimensions or invalid sizes fall back cleanly.
+pub fn proportional_font_size(frame_width: u32, frame_height: u32, requested_size: f64) -> f64 {
+    let (scale, min_size, max_size, fallback) = if frame_width == 0 || frame_height == 0 {
+        (
+            1.0,
+            CAPTION_MIN_SIZE_LANDSCAPE,
+            CAPTION_MAX_SIZE_LANDSCAPE,
+            DEFAULT_SIZE_LANDSCAPE,
+        )
+    } else {
+        let ratio = frame_width as f64 / frame_height as f64;
+        if ratio < 0.85 {
+            // Vertical frames are taller than they are wide, so a fixed fraction of
+            // frame height looks wider against the narrower horizontal span; gently
+            // scale down and clamp to keep 2–3 word lines crisp without overflowing.
+            (
+                0.90,
+                CAPTION_MIN_SIZE_PORTRAIT,
+                CAPTION_MAX_SIZE_PORTRAIT,
+                DEFAULT_SIZE_PORTRAIT,
+            )
+        } else if ratio <= 1.15 {
+            (
+                0.95,
+                CAPTION_MIN_SIZE_SQUARE,
+                CAPTION_MAX_SIZE_SQUARE,
+                DEFAULT_SIZE_SQUARE,
+            )
+        } else {
+            (
+                1.0,
+                CAPTION_MIN_SIZE_LANDSCAPE,
+                CAPTION_MAX_SIZE_LANDSCAPE,
+                DEFAULT_SIZE_LANDSCAPE,
+            )
+        }
+    };
+
+    if !requested_size.is_finite() || requested_size <= 0.0 {
+        return fallback;
+    }
+
+    (requested_size * scale).clamp(min_size, max_size)
+}
+
+/// Clamps a vertical caption offset (`requested_offset`, frame-height fraction from
+/// centre, positive down) into the platform-safe region for the frame's orientation.
+///
+/// On vertical 9:16 frames (`frame_height > frame_width`), bottom captions are kept at
+/// or above `0.24` (~74% from the top) so they clear TikTok, IG Reels, and YT Shorts
+/// bottom UI overlays, while top captions stay below `-0.34` to clear top tabs.
+pub fn safe_caption_offset(frame_width: u32, frame_height: u32, requested_offset: f64) -> f64 {
+    if !requested_offset.is_finite() {
+        return 0.0;
+    }
+    if frame_width > 0 && frame_height > frame_width {
+        requested_offset.clamp(CAPTION_SAFE_TOP_PORTRAIT, CAPTION_SAFE_BOTTOM_PORTRAIT)
+    } else {
+        requested_offset.clamp(CAPTION_SAFE_TOP_LANDSCAPE, CAPTION_SAFE_BOTTOM_LANDSCAPE)
+    }
+}
+
+/// Fits a caption [`Title`] to the target frame dimensions by normalizing its
+/// `font_size` via [`proportional_font_size`] and ensuring `max_width` stays within
+/// the horizontal safe zone for the frame's orientation.
+pub fn auto_fit_title(mut title: Title, frame_width: u32, frame_height: u32) -> Title {
+    title.font_size = proportional_font_size(frame_width, frame_height, title.font_size);
+    let safe_max_width = if frame_width > 0 && frame_height > frame_width {
+        CAPTION_SAFE_MAX_WIDTH_PORTRAIT
+    } else {
+        CAPTION_SAFE_MAX_WIDTH_LANDSCAPE
+    };
+    if !title.max_width.is_finite() || title.max_width <= 0.0 || title.max_width > safe_max_width {
+        title.max_width = safe_max_width;
+    }
+    title
+}
+
+/// Fits a [`CaptionLook`] to the target frame dimensions, applying [`auto_fit_title`]
+/// to its title look and [`safe_caption_offset`] to its vertical placement.
+pub fn auto_fit_caption_look(
+    look: CaptionLook,
+    frame_width: u32,
+    frame_height: u32,
+) -> CaptionLook {
+    CaptionLook {
+        title: auto_fit_title(look.title, frame_width, frame_height),
+        offset_y: safe_caption_offset(frame_width, frame_height, look.offset_y),
+    }
+}
+
 /// The shortest a caption stays up, in seconds: a word on its own is not a
 /// flicker.
 const SHORTEST: f64 = 0.2;
@@ -487,5 +625,140 @@ mod tests {
                 ("three".to_owned(), gold, -0.3),
             ]
         );
+    }
+
+    #[test]
+    fn proportional_font_size_clamps_across_aspect_ratios() {
+        // 9:16 portrait (1080x1920)
+        let portrait_mid = proportional_font_size(1080, 1920, 0.05);
+        assert!(
+            (CAPTION_MIN_SIZE_PORTRAIT..=CAPTION_MAX_SIZE_PORTRAIT).contains(&portrait_mid),
+            "portrait mid={portrait_mid}"
+        );
+        assert!((portrait_mid - 0.045).abs() < 1e-12);
+        assert_eq!(
+            proportional_font_size(1080, 1920, 0.005),
+            CAPTION_MIN_SIZE_PORTRAIT
+        );
+        assert_eq!(
+            proportional_font_size(1080, 1920, 0.25),
+            CAPTION_MAX_SIZE_PORTRAIT
+        );
+
+        // 16:9 landscape (1920x1080)
+        let landscape_mid = proportional_font_size(1920, 1080, 0.05);
+        assert!(
+            (CAPTION_MIN_SIZE_LANDSCAPE..=CAPTION_MAX_SIZE_LANDSCAPE).contains(&landscape_mid),
+            "landscape mid={landscape_mid}"
+        );
+        assert!((landscape_mid - 0.05).abs() < 1e-12);
+        assert_eq!(
+            proportional_font_size(1920, 1080, 0.005),
+            CAPTION_MIN_SIZE_LANDSCAPE
+        );
+        assert_eq!(
+            proportional_font_size(1920, 1080, 0.25),
+            CAPTION_MAX_SIZE_LANDSCAPE
+        );
+
+        // 1:1 square (1080x1080)
+        let square_mid = proportional_font_size(1080, 1080, 0.05);
+        assert!(
+            (CAPTION_MIN_SIZE_SQUARE..=CAPTION_MAX_SIZE_SQUARE).contains(&square_mid),
+            "square mid={square_mid}"
+        );
+        assert_eq!(
+            proportional_font_size(1080, 1080, 0.005),
+            CAPTION_MIN_SIZE_SQUARE
+        );
+        assert_eq!(
+            proportional_font_size(1080, 1080, 0.25),
+            CAPTION_MAX_SIZE_SQUARE
+        );
+
+        // Zero / degenerate dimensions and invalid inputs never panic or return NaN
+        assert_eq!(
+            proportional_font_size(0, 0, 0.005),
+            CAPTION_MIN_SIZE_LANDSCAPE
+        );
+        assert_eq!(
+            proportional_font_size(0, 1920, 0.25),
+            CAPTION_MAX_SIZE_LANDSCAPE
+        );
+        assert_eq!(proportional_font_size(1080, 0, 0.05), 0.05);
+        assert!(proportional_font_size(1080, 1920, f64::NAN).is_finite());
+        assert!(proportional_font_size(1080, 1920, -0.02) >= CAPTION_MIN_SIZE_PORTRAIT);
+        assert!(proportional_font_size(1920, 1080, f64::INFINITY).is_finite());
+    }
+
+    #[test]
+    fn safe_caption_offset_clears_vertical_platform_overlays() {
+        // Portrait 9:16 clamps bottom and top into platform safe zone
+        assert_eq!(
+            safe_caption_offset(1080, 1920, CAPTION_OFFSETS[0]),
+            CAPTION_SAFE_BOTTOM_PORTRAIT
+        );
+        assert_eq!(safe_caption_offset(1080, 1920, 0.0), 0.0);
+        assert_eq!(
+            safe_caption_offset(1080, 1920, CAPTION_OFFSETS[2]),
+            CAPTION_SAFE_TOP_PORTRAIT
+        );
+        assert_eq!(
+            safe_caption_offset(1080, 1920, 0.48),
+            CAPTION_SAFE_BOTTOM_PORTRAIT
+        );
+        assert_eq!(
+            safe_caption_offset(1080, 1920, -0.48),
+            CAPTION_SAFE_TOP_PORTRAIT
+        );
+
+        // Landscape 16:9 keeps standard bottom/center/top offsets intact, clamps extremes
+        assert_eq!(safe_caption_offset(1920, 1080, 0.35), 0.35);
+        assert_eq!(safe_caption_offset(1920, 1080, -0.35), -0.35);
+        assert_eq!(
+            safe_caption_offset(1920, 1080, 0.49),
+            CAPTION_SAFE_BOTTOM_LANDSCAPE
+        );
+        assert_eq!(
+            safe_caption_offset(1920, 1080, -0.49),
+            CAPTION_SAFE_TOP_LANDSCAPE
+        );
+
+        // Square 1:1 and non-finite inputs
+        assert_eq!(safe_caption_offset(1080, 1080, 0.30), 0.30);
+        assert_eq!(safe_caption_offset(1080, 1920, f64::NAN), 0.0);
+        assert_eq!(
+            safe_caption_offset(0, 0, 0.50),
+            CAPTION_SAFE_BOTTOM_LANDSCAPE
+        );
+    }
+
+    #[test]
+    fn auto_fit_title_and_caption_look_fit_frame_safely() {
+        let huge = Title {
+            font_size: 0.25,
+            max_width: 0.0,
+            ..Title::default()
+        };
+        let fitted_portrait = auto_fit_title(huge.clone(), 1080, 1920);
+        assert_eq!(fitted_portrait.font_size, CAPTION_MAX_SIZE_PORTRAIT);
+        assert_eq!(fitted_portrait.max_width, CAPTION_SAFE_MAX_WIDTH_PORTRAIT);
+
+        let tiny = Title {
+            font_size: 0.005,
+            max_width: 0.65,
+            ..Title::default()
+        };
+        let fitted_landscape = auto_fit_title(tiny, 1920, 1080);
+        assert_eq!(fitted_landscape.font_size, CAPTION_MIN_SIZE_LANDSCAPE);
+        assert_eq!(fitted_landscape.max_width, 0.65);
+
+        let look = CaptionLook {
+            title: huge,
+            offset_y: CAPTION_OFFSETS[0],
+        };
+        let fitted_look = auto_fit_caption_look(look, 1080, 1920);
+        assert_eq!(fitted_look.title.font_size, CAPTION_MAX_SIZE_PORTRAIT);
+        assert_eq!(fitted_look.offset_y, CAPTION_SAFE_BOTTOM_PORTRAIT);
     }
 }

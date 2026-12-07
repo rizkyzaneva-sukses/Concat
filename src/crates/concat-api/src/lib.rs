@@ -3451,7 +3451,9 @@ mod tests {
                 "concat.pop",
                 "concat.flash",
                 "concat.box",
-                "concat.subtle"
+                "concat.subtle",
+                "concat.stabilo",
+                "concat.stabilo-green"
             ]
         );
         assert_eq!(styles[1]["name"], "Highlight");

@@ -5,6 +5,7 @@ import { I18n } from "i18n.slint";
 import { Theme } from "theme/theme.slint";
 import { Glyph, Icon } from "icons.slint";
 import { AddPaneButton, PaneKind } from "workspace/pane-switcher.slint";
+import { TeamAi } from "dialogs/team-ai.slint";
 
 // The custom title bar.
 //
@@ -278,6 +279,40 @@ export component TitleBar inherits Rectangle {
         // application — so the launch screen has no reason to be shut out of
         // it, and every reason not to be: it is now the only way through to
         // the theme.
+        if !root.covered: VerticalLayout {
+            alignment: center;
+            team-ai-button := Rectangle {
+                width: team-ai-label.width + team-ai-icon.width + 20px;
+                height: 24px;
+                border-radius: Theme.r-sm;
+                background: team-ai-touch.has-hover ? Theme.field-hover : Theme.field;
+
+                animate background { duration: 100ms; easing: cubic-bezier(0.4, 0, 0.2, 1); }
+
+                team-ai-icon := Icon {
+                    x: 7px;
+                    y: (parent.height - self.height) / 2;
+                    glyph: Glyph.sparkle;
+                    size: 12px;
+                    tint: Theme.accent;
+                }
+
+                team-ai-label := Text {
+                    x: team-ai-icon.x + team-ai-icon.width + 4px;
+                    y: (parent.height - self.height) / 2;
+                    text: "AI & Tim";
+                    color: Theme.fg;
+                    font-size: Theme.fs-sm;
+                    font-weight: Theme.weight-title;
+                }
+
+                team-ai-touch := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { TeamAi.open-sheet(); }
+                }
+            }
+        }
+
         if !root.covered: VerticalLayout {
             alignment: center;
             HeaderIconButton {

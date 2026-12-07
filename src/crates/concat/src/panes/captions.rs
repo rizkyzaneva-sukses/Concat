@@ -23,8 +23,8 @@ use concat_core::Halt;
 use concat_doc::commands::{CaptionEdit, Command, Cue};
 use concat_doc::model::{ItemId, LaneId, Title};
 use concat_host::captions::{
-    CAPTION_OFFSETS, CAPTION_SIZES, CaptionRow, Heard, HeardWord, caption_rows, heard_cues,
-    place_captions,
+    CAPTION_OFFSETS, CAPTION_SIZES, CaptionRow, Heard, HeardWord, auto_fit_title, caption_rows,
+    heard_cues, place_captions, proportional_font_size, safe_caption_offset,
 };
 
 use crate::doc_view::{self, Kind};
@@ -312,7 +312,12 @@ impl CaptionsPane {
                             return;
                         };
                         let (base, scale) = caption_base(studio);
-                        let look = (subject.look.0, subject.look.1 * scale);
+                        let (base, look) = fitted_caption_look(
+                            studio,
+                            base,
+                            subject.look.0,
+                            subject.look.1 * scale,
+                        );
                         // Each caption with its words timed, where they
                         // were heard.
                         let layout = caption_layout(studio, self.split);
@@ -564,7 +569,7 @@ impl CaptionsPane {
             }
         };
         let (base, scale) = caption_base(studio);
-        let look = (self.look().0, self.look().1 * scale);
+        let (base, look) = fitted_caption_look(studio, base, self.look().0, self.look().1 * scale);
         let count = cues
             .iter()
             .filter(|cue| !cue.text.trim().is_empty())
@@ -742,7 +747,7 @@ impl CaptionsPane {
             return;
         }
         let (base, scale) = caption_base(studio);
-        let look = (self.look().0, self.look().1 * scale);
+        let (base, look) = fitted_caption_look(studio, base, self.look().0, self.look().1 * scale);
         let mut at = f64::from(studio.playhead);
         let cues: Vec<Cue> = lines
             .into_iter()
@@ -970,6 +975,24 @@ fn language_at(index: i32) -> Option<String> {
         .and_then(|row| row.checked_sub(1))
         .and_then(|row| concat_speech::transcribe::LANGUAGES.get(row))
         .map(|(code, _)| (*code).to_owned())
+}
+
+/// Applies aspect-aware proportional sizing and safe-zone vertical positioning
+/// to a caption's base title and `(offset_y, font_size)` pair so captions stay
+/// readable and clear of mobile social UI chrome.
+pub(crate) fn fitted_caption_look(
+    studio: &Studio,
+    base: Option<Title>,
+    offset_y: f64,
+    font_size: f64,
+) -> (Option<Title>, (f64, f64)) {
+    let (width, height) = doc_view::sequence(studio.committed()).map_or((1920, 1080), |seq| {
+        (seq.frame.width.get(), seq.frame.height.get())
+    });
+    let fitted_offset = safe_caption_offset(width, height, offset_y);
+    let fitted_size = proportional_font_size(width, height, font_size);
+    let fitted_base = base.map(|title| auto_fit_title(title, width, height));
+    (fitted_base, (fitted_offset, fitted_size))
 }
 
 /// Imported cues keep the file's timing, including captions shorter than

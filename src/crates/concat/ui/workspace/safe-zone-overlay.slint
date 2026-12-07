@@ -1,0 +1,228 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 Jareer Abdullah and Concat contributors
+
+import { Theme } from "../theme/theme.slint";
+
+/// One dashed border segment along a safe-zone edge: Slint's Path has no dash
+/// pattern, so the line is a clipped run of short rectangles.
+component DashedEdge inherits Rectangle {
+    in property <bool> vertical: false;
+    in property <color> tint: Theme.accent;
+
+    property <length> dash: 6px;
+    property <length> gap: 4px;
+    property <length> run: root.vertical ? root.height : root.width;
+    property <int> count: Math.max(0, Math.floor(root.run / (root.dash + root.gap)) + 1);
+
+    background: transparent;
+    clip: true;
+
+    for index in root.count: Rectangle {
+        x: root.vertical ? 0px : index * (root.dash + root.gap);
+        y: root.vertical ? index * (root.dash + root.gap) : 0px;
+        width: root.vertical ? root.width : root.dash;
+        height: root.vertical ? root.dash : root.height;
+        background: root.tint;
+    }
+}
+
+/// Non-interactive social-platform safe-zone guide drawn over the monitor
+/// frame. Contains no TouchArea so clicks, drags, zoom, and selection grips
+/// pass directly through to the stage beneath.
+export component SafeZoneOverlay inherits Rectangle {
+    /// `0 = Off, 1 = TikTok, 2 = IG Reels, 3 = YT Shorts`.
+    in property <int> mode: 0;
+    /// Normalized top danger margin (`0.0..=1.0` of frame height).
+    in property <float> margin-top: 0.11;
+    /// Normalized bottom danger margin (`0.0..=1.0` of frame height).
+    in property <float> margin-bottom: 0.24;
+    /// Normalized left danger margin (`0.0..=1.0` of frame width).
+    in property <float> margin-left: 0.05;
+    /// Normalized right danger margin (`0.0..=1.0` of frame width).
+    in property <float> margin-right: 0.16;
+    /// Optional platform badge text; falls back to the preset name for `mode`.
+    in property <string> badge-text: "";
+
+    property <float> top-f: Math.max(0.0, Math.min(0.45, root.margin-top));
+    property <float> bottom-f: Math.max(0.0, Math.min(0.45, root.margin-bottom));
+    property <float> left-f: Math.max(0.0, Math.min(0.45, root.margin-left));
+    property <float> right-f: Math.max(0.0, Math.min(0.45, root.margin-right));
+
+    property <length> top-h: root.height * root.top-f;
+    property <length> bottom-h: root.height * root.bottom-f;
+    property <length> left-w: root.width * root.left-f;
+    property <length> right-w: root.width * root.right-f;
+    property <length> safe-w: Math.max(0px, root.width - root.left-w - root.right-w);
+    property <length> safe-h: Math.max(0px, root.height - root.top-h - root.bottom-h);
+
+    property <string> resolved-badge: root.badge-text != "" ? root.badge-text
+        : root.mode == 1 ? "TikTok"
+        : root.mode == 2 ? "IG Reels"
+        : root.mode == 3 ? "YT Shorts"
+        : "";
+
+    property <color> danger-fill: Theme.danger.with-alpha(0.22);
+    property <color> border-tint: Theme.accent.with-alpha(0.85);
+    property <color> cue-fill: Theme.on-scrim.with-alpha(0.22);
+    property <color> cue-stroke: Theme.on-scrim.with-alpha(0.38);
+
+    property <length> dot-size: Math.max(8px, Math.min(18px, root.right-w * 0.42));
+    property <length> dot-gap: Math.max(5px, root.dot-size * 0.55);
+    property <length> rail-h: root.dot-size * 4 + root.dot-gap * 3;
+
+    background: transparent;
+    clip: true;
+
+    if root.mode > 0: Rectangle {
+        x: 0;
+        y: 0;
+        width: root.width;
+        height: root.height;
+        background: transparent;
+
+        // Top UI danger zone (status bar, feed tabs, camera chrome).
+        Rectangle {
+            x: 0;
+            y: 0;
+            width: root.width;
+            height: root.top-h;
+            background: root.danger-fill;
+        }
+
+        // Bottom UI danger zone (username, caption lines, audio ticker).
+        Rectangle {
+            x: 0;
+            y: root.height - root.bottom-h;
+            width: root.width;
+            height: root.bottom-h;
+            background: root.danger-fill;
+
+            // Minimalist handle & caption placeholder cues on the leading edge.
+            if root.bottom-h >= 36px && root.width >= 100px: Rectangle {
+                x: Math.max(8px, root.left-w);
+                y: Math.max(6px, parent.height * 0.18);
+                width: Math.min(140px, root.width * 0.42);
+                height: Math.max(5px, Math.min(8px, parent.height * 0.12));
+                border-radius: self.height / 2;
+                background: root.cue-fill;
+            }
+            if root.bottom-h >= 48px && root.width >= 100px: Rectangle {
+                x: Math.max(8px, root.left-w);
+                y: Math.max(16px, parent.height * 0.18 + 13px);
+                width: Math.min(190px, root.width * 0.56);
+                height: Math.max(4px, Math.min(6px, parent.height * 0.09));
+                border-radius: self.height / 2;
+                background: root.cue-fill;
+            }
+
+            // Small platform badge pill tucked cleanly inside the bottom danger zone.
+            if root.resolved-badge != "" && root.bottom-h >= 24px: Rectangle {
+                x: parent.width - self.width - 8px;
+                y: parent.height - self.height - 6px;
+                width: badge-label.preferred-width + 12px;
+                height: 18px;
+                border-radius: Theme.r-xs;
+                background: Theme.scrim;
+                border-width: 1px;
+                border-color: root.border-tint;
+
+                badge-label := Text {
+                    x: 6px;
+                    width: parent.width - 12px;
+                    height: parent.height;
+                    text: root.resolved-badge;
+                    color: Theme.on-scrim;
+                    font-family: Theme.font-technical;
+                    font-size: Theme.fs-xs;
+                    font-weight: Theme.weight-title;
+                    vertical-alignment: center;
+                    horizontal-alignment: center;
+                }
+            }
+        }
+
+        // Left middle edge danger strip (non-overlapping with top/bottom).
+        Rectangle {
+            x: 0;
+            y: root.top-h;
+            width: root.left-w;
+            height: root.safe-h;
+            background: root.danger-fill;
+        }
+
+        // Right middle edge danger strip (Like / Comment / Share engagement column).
+        Rectangle {
+            x: root.width - root.right-w;
+            y: root.top-h;
+            width: root.right-w;
+            height: root.safe-h;
+            background: root.danger-fill;
+
+            // Four subtle minimalist action-button dots in the lower right rail.
+            if root.right-w >= 18px && root.safe-h >= root.rail-h + 16px: Rectangle {
+                x: (parent.width - root.dot-size) / 2;
+                y: parent.height - root.rail-h - 10px;
+                width: root.dot-size;
+                height: root.rail-h;
+                background: transparent;
+
+                for idx in 4: Rectangle {
+                    x: 0;
+                    y: idx * (root.dot-size + root.dot-gap);
+                    width: root.dot-size;
+                    height: root.dot-size;
+                    border-radius: root.dot-size / 2;
+                    background: root.cue-fill;
+                    border-width: 1px;
+                    border-color: root.cue-stroke;
+                }
+            }
+        }
+
+        // Subtle dark halo under the dashed safe-area frame so it reads over
+        // bright footage as clearly as over dark scenes.
+        Rectangle {
+            x: root.left-w;
+            y: root.top-h;
+            width: root.safe-w;
+            height: root.safe-h;
+            background: transparent;
+            border-width: 1px;
+            border-color: Theme.scrim;
+        }
+
+        // Crisp dashed accent outline marking the guaranteed-visible safe area.
+        DashedEdge {
+            x: root.left-w;
+            y: root.top-h;
+            width: root.safe-w;
+            height: 1.5px;
+            vertical: false;
+            tint: root.border-tint;
+        }
+        DashedEdge {
+            x: root.left-w;
+            y: root.top-h + root.safe-h - 1.5px;
+            width: root.safe-w;
+            height: 1.5px;
+            vertical: false;
+            tint: root.border-tint;
+        }
+        DashedEdge {
+            x: root.left-w;
+            y: root.top-h;
+            width: 1.5px;
+            height: root.safe-h;
+            vertical: true;
+            tint: root.border-tint;
+        }
+        DashedEdge {
+            x: root.left-w + root.safe-w - 1.5px;
+            y: root.top-h;
+            width: 1.5px;
+            height: root.safe-h;
+            vertical: true;
+            tint: root.border-tint;
+        }
+    }
+}

@@ -589,6 +589,11 @@ impl Studio {
                 pane.update(msg, self);
                 self.lanes = pane;
             }
+            crate::panes::Msg::TeamAi(msg) => {
+                let mut pane = std::mem::take(&mut self.team_ai);
+                pane.update(msg, self);
+                self.team_ai = pane;
+            }
         }
     }
 }

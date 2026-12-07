@@ -209,6 +209,23 @@ impl Studio {
                 self.inspector_jump = (self.inspector_jump.0 + 1, "Video", "Enhance");
             }
             "export-audio" => self.export_clip_audio(id),
+            "auto-silence" => {
+                self.flush_commit();
+                self.handle(crate::panes::Msg::TeamAi(
+                    crate::panes::team_ai::TeamAiMsg::RunAutoSilence {
+                        clip_id: Some(id.to_owned()),
+                        preset: None,
+                    },
+                ));
+            }
+            "auto-duck" => {
+                self.flush_commit();
+                self.handle(crate::panes::Msg::TeamAi(
+                    crate::panes::team_ai::TeamAiMsg::RunAutoDuck {
+                        clip_id: Some(id.to_owned()),
+                    },
+                ));
+            }
             // One of the two ways, or back to the recording when that way
             // is the one already on; on the selection when the clip is in
             // it, else on the clip alone.

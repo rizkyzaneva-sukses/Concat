@@ -1340,7 +1340,7 @@ impl SettingsPane {
 }
 
 /// Why the Install button is off, in words.
-fn fixed_note(why: Fixed) -> String {
+pub(crate) fn fixed_note(why: Fixed) -> String {
     match why {
         Fixed::Flatpak => t("settings.fromFlatpak"),
         Fixed::Store => t("settings.fromStore"),
@@ -1371,7 +1371,7 @@ pub(crate) fn restart(project: Option<std::path::PathBuf>) {
 
 /// Closes the window to make way for another start of Concat - `how`, as
 /// [`crate::closing`] says it - and runs `after` once the project is saved.
-fn quit_for_switch(how: &'static str, after: impl FnOnce() + Send + 'static) {
+pub(crate) fn quit_for_switch(how: &'static str, after: impl FnOnce() + Send + 'static) {
     on_ui(move |studio, app, models| {
         crate::closing(how);
         studio.save_layout(slint::ComponentHandle::window(app));
