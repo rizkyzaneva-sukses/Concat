@@ -14,9 +14,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use concat_core::Halt;
 use concat_doc::commands::{CaptionEdit, Command};
 use concat_doc::model::{ItemId, MediaId, MediaOrigin};
-use concat_host::ai_assistant::{
-    self, AiConfig, AiProvider, CleanupResult, CreativeSuggestions,
-};
+use concat_host::ai_assistant::{self, AiConfig, AiProvider, CleanupResult, CreativeSuggestions};
 use concat_host::auto_duck::{self, DuckOptions, DuckPlan};
 use concat_host::auto_silence::{self, SilenceOptions, SilencePlan, SilencePreset};
 use concat_host::brand_kit::{self, BrandKitSyncReport};
@@ -301,10 +299,7 @@ impl TeamAiPane {
                         self.pending_update = Some(newer);
                         self.update_open = true;
                     } else if manual {
-                        studio.notify(
-                            &format!("Concat v{current} sudah versi terbaru."),
-                            false,
-                        );
+                        studio.notify(&format!("Concat v{current} sudah versi terbaru."), false);
                     }
                 }
                 Err(error) => {
@@ -328,7 +323,9 @@ impl TeamAiPane {
                     Ok(Installed::InstallerRunning) => {
                         self.update_open = false;
                         studio.notify(
-                            &format!("Installer v{version} dijalankan · Concat menutup untuk update."),
+                            &format!(
+                                "Installer v{version} dijalankan · Concat menutup untuk update."
+                            ),
                             false,
                         );
                         quit_for_switch("for a team update", || {});
@@ -493,12 +490,8 @@ impl TeamAiPane {
                             let clip_id = clip.and_then(|id| id.typed::<ItemId>());
                             let mut caption_count = 0usize;
                             if auto_stabilo && !generated.heard.is_empty() {
-                                caption_count = place_stabilo_captions(
-                                    studio,
-                                    &generated.heard,
-                                    clip_id,
-                                    at,
-                                );
+                                caption_count =
+                                    place_stabilo_captions(studio, &generated.heard, clip_id, at);
                             }
                             let msg = if caption_count > 0 {
                                 format!(
@@ -1252,7 +1245,10 @@ fn format_creative_suggestions(suggestions: &CreativeSuggestions) -> String {
         if !out.is_empty() {
             out.push('\n');
         }
-        out.push_str(&format!("=== TIPS PACING ===\n{}\n", suggestions.pacing_tip));
+        out.push_str(&format!(
+            "=== TIPS PACING ===\n{}\n",
+            suggestions.pacing_tip
+        ));
     }
     out
 }

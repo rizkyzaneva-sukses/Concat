@@ -485,7 +485,7 @@ fn replace_file(staged: &Path, target: &Path) -> Result<(), String> {
 mod tests {
     use super::*;
 
-    const SAMPLE_MANIFEST: &str = r#"{
+    const SAMPLE_MANIFEST: &str = r##"{
         "version": "1.2.0",
         "team_name": "Zaneva Creative",
         "updated_at": "2026-10-05",
@@ -524,7 +524,7 @@ mod tests {
                 "filename": "whoosh.wav"
             }
         ]
-    }"#;
+    }"##;
 
     #[test]
     fn parses_valid_brand_kit_manifest() {

@@ -3120,9 +3120,12 @@ fn start(project: Option<std::path::PathBuf>, smoke: Smoke) -> Result<(), slint:
     }
 
     {
-        shell.studio.borrow_mut().handle(Msg::TeamAi(TeamAiMsg::Restore {
-            check_updates: smoke == Smoke::No,
-        }));
+        shell
+            .studio
+            .borrow_mut()
+            .handle(Msg::TeamAi(TeamAiMsg::Restore {
+                check_updates: smoke == Smoke::No,
+            }));
         shell.studio.borrow_mut().refresh_art();
         shell.studio.borrow().publish(&app, &shell.models);
     }
