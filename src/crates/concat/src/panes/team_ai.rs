@@ -25,7 +25,7 @@ use concat_host::captions::{
 use concat_host::elevenlabs::{self, ElevenLabsVoice, GeneratedVo, SpeechRequest, VoiceSettings};
 use concat_host::media::{self, MediaSummary};
 use concat_host::updates::{self, Installed, Release, Version};
-use slint::{ModelRc, SharedString, VecModel};
+use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
 use crate::doc_view;
 use crate::host::{on_ui, spawn_long, spawn_long_in_project};
@@ -864,7 +864,7 @@ impl TeamAiPane {
             self.vo_status = "Klik Muat Voices lalu pilih voice terlebih dahulu.".to_owned();
             return;
         };
-        let Some(project_dir) = studio.session.as_ref().map(|s| s.path().to_owned()) else {
+        let Some(project_dir) = studio.session.as_ref().map(|s| PathBuf::from(s.path())) else {
             self.vo_status = "Buka atau buat project dulu sebelum generate VO.".to_owned();
             return;
         };
