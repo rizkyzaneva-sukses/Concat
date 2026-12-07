@@ -117,12 +117,8 @@ pub fn compute_duck_envelope(
     speech_intervals: &[(f64, f64)],
     options: DuckOptions,
 ) -> Vec<DuckPoint> {
-    let (_, points) = compute_envelope_with_regions(
-        clip_start,
-        clip_duration,
-        speech_intervals,
-        options,
-    );
+    let (_, points) =
+        compute_envelope_with_regions(clip_start, clip_duration, speech_intervals, options);
     points
 }
 
@@ -150,7 +146,9 @@ pub fn plan_auto_duck(
         .get(item.lane)
         .ok_or_else(|| format!("lane {} not found", item.lane))?;
     if lane.sequence != sequence_id {
-        return Err(format!("clip {bgm_item_id} does not belong to sequence {sequence_id}"));
+        return Err(format!(
+            "clip {bgm_item_id} does not belong to sequence {sequence_id}"
+        ));
     }
 
     let clip_start = item.start.display_seconds();
@@ -511,7 +509,11 @@ mod tests {
         assert!((tight_bounds[1].time_secs - 0.05).abs() < 1e-6);
         assert!((tight_bounds[2].time_secs - 9.90).abs() < 1e-6);
         assert!((tight_bounds[3].time_secs - 10.0).abs() < 1e-6);
-        assert!(tight_bounds.windows(2).all(|w| w[1].time_secs > w[0].time_secs));
+        assert!(
+            tight_bounds
+                .windows(2)
+                .all(|w| w[1].time_secs > w[0].time_secs)
+        );
     }
 
     #[test]

@@ -257,7 +257,9 @@ pub fn plan_cut_silence(
         .get(item.lane)
         .ok_or_else(|| format!("lane {} not found", item.lane))?;
     if lane.sequence != sequence_id {
-        return Err(format!("clip {item_id} does not belong to sequence {sequence_id}"));
+        return Err(format!(
+            "clip {item_id} does not belong to sequence {sequence_id}"
+        ));
     }
 
     let clip_start = item.start;
@@ -404,7 +406,9 @@ pub fn auto_cut_silence_for_clip(
         .get(item.lane)
         .ok_or_else(|| format!("lane {} not found", item.lane))?;
     if lane.sequence != sequence_id {
-        return Err(format!("clip {item_id} does not belong to sequence {sequence_id}"));
+        return Err(format!(
+            "clip {item_id} does not belong to sequence {sequence_id}"
+        ));
     }
 
     let (source_start, source_duration) = clip_source_window(item)?;
@@ -477,9 +481,8 @@ fn map_source_span_to_timeline(item: &Item, src_rel_start: f64, src_rel_end: f64
             };
             let rising = to >= from;
             let src_low = from.min(to);
-            let map = |secs| {
-                invert_keyed_time(&cut.time, item.offset, window_end, src_low, rising, secs)
-            };
+            let map =
+                |secs| invert_keyed_time(&cut.time, item.offset, window_end, src_low, rising, secs);
             let t_a = map(src_rel_start);
             let t_b = map(src_rel_end);
             (t_a.min(t_b), t_a.max(t_b))
@@ -505,7 +508,9 @@ fn invert_keyed_time(
     let mut hi = window_end.get();
     while lo < hi {
         let mid = lo + (hi - lo) / 2;
-        let at = map.source_of(Tick::new(mid)).map_or(src_low.get(), Tick::get);
+        let at = map
+            .source_of(Tick::new(mid))
+            .map_or(src_low.get(), Tick::get);
         let reached = if rising { at >= target } else { at <= target };
         if reached {
             hi = mid;
@@ -677,7 +682,11 @@ mod tests {
         });
 
         let after = lane_spans(&doc, lane);
-        assert_eq!(after.len(), 3, "expected 2 speech slices + trailing clip: {after:?}");
+        assert_eq!(
+            after.len(),
+            3,
+            "expected 2 speech slices + trailing clip: {after:?}"
+        );
         assert!((after[0].0 - 0.0).abs() < 1e-6);
         assert!((after[0].1 - 2.0).abs() < 1e-6);
         assert!((after[1].0 - 2.0).abs() < 1e-6);

@@ -492,7 +492,10 @@ fn parse_tts_response(json: &str) -> Result<ParsedTtsResponse, String> {
     let alignment = wire
         .alignment
         .filter(|a| !a.characters.is_empty())
-        .or_else(|| wire.normalized_alignment.filter(|a| !a.characters.is_empty()));
+        .or_else(|| {
+            wire.normalized_alignment
+                .filter(|a| !a.characters.is_empty())
+        });
     Ok(ParsedTtsResponse {
         audio_base64,
         alignment,
@@ -665,8 +668,7 @@ fn read_body_string(response: ureq::Response, url: &str) -> Result<String, Strin
         .take(MAX_RESPONSE_BYTES)
         .read_to_end(&mut buf)
         .map_err(|error| format!("{url} response was cut short: {error}"))?;
-    String::from_utf8(buf)
-        .map_err(|error| format!("{url} response was not valid UTF-8: {error}"))
+    String::from_utf8(buf).map_err(|error| format!("{url} response was not valid UTF-8: {error}"))
 }
 
 /// Formats an HTTP or transport failure into a user-actionable message, redacting any secret.

@@ -170,8 +170,13 @@ pub fn sync_brand_kit(dirs: &AppDirs, manifest_url: &str) -> Result<BrandKitSync
     for asset in &manifest.caption_styles {
         let target = dirs.caption_styles().join(&asset.id).join("caption.toml");
         let cache_key = format!("caption_style:{}", asset.id);
-        let (hash, fetched) =
-            sync_one_asset(asset, &target, &cache_key, &manifest.version, previous.as_ref())?;
+        let (hash, fetched) = sync_one_asset(
+            asset,
+            &target,
+            &cache_key,
+            &manifest.version,
+            previous.as_ref(),
+        )?;
         hashes.insert(cache_key, hash);
         if fetched {
             downloaded += 1;
@@ -190,8 +195,13 @@ pub fn sync_brand_kit(dirs: &AppDirs, manifest_url: &str) -> Result<BrandKitSync
         for asset in assets {
             let target = dir.join(&asset.filename);
             let cache_key = format!("{folder}:{}", asset.filename);
-            let (hash, fetched) =
-                sync_one_asset(asset, &target, &cache_key, &manifest.version, previous.as_ref())?;
+            let (hash, fetched) = sync_one_asset(
+                asset,
+                &target,
+                &cache_key,
+                &manifest.version,
+                previous.as_ref(),
+            )?;
             hashes.insert(cache_key, hash);
             if fetched {
                 downloaded += 1;
@@ -306,7 +316,9 @@ fn validate_segment(label: &str, value: &str) -> Result<(), String> {
         || value.contains("..")
         || value.contains(['/', '\\', ':', '\0'])
     {
-        return Err(format!("invalid {label} {value:?}: must be a single safe path segment"));
+        return Err(format!(
+            "invalid {label} {value:?}: must be a single safe path segment"
+        ));
     }
     Ok(())
 }
@@ -532,7 +544,10 @@ mod tests {
         assert_eq!(manifest.version, "1.2.0");
         assert_eq!(manifest.team_name, "Zaneva Creative");
         assert_eq!(manifest.updated_at, "2026-10-05");
-        assert_eq!(manifest.default_caption_style.as_deref(), Some("zaneva.bold"));
+        assert_eq!(
+            manifest.default_caption_style.as_deref(),
+            Some("zaneva.bold")
+        );
         assert_eq!(manifest.accent_color.as_deref(), Some("#CBF53F"));
         assert_eq!(manifest.caption_styles.len(), 1);
         assert_eq!(manifest.fonts.len(), 1);

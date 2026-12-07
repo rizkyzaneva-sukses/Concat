@@ -674,8 +674,8 @@ mod tests {
             Some(Color::rgb(0x38, 0xbd, 0xf8))
         );
         assert_eq!(
-            stabilo_looks.motion.map(|m| m.kind),
-            Some(WordMotionKind::Pop)
+            stabilo_looks.motion.as_ref().map(|m| &m.kind),
+            Some(&WordMotionKind::Pop)
         );
         let stabilo_green = find("concat.stabilo-green");
         assert_eq!(stabilo_green.name("en"), "Stabilo Neon");

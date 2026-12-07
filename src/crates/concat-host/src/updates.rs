@@ -1023,7 +1023,10 @@ mod tests {
         set_server_url(Some("  https://updates.myteam.com///  ".to_owned()));
         assert_eq!(server_url().as_deref(), Some("https://updates.myteam.com"));
         assert_eq!(releases_url(), "https://updates.myteam.com/releases.json");
-        assert_eq!(manifest_url("v0.2.14"), "https://updates.myteam.com/v0.2.14/manifest.json");
+        assert_eq!(
+            manifest_url("v0.2.14"),
+            "https://updates.myteam.com/v0.2.14/manifest.json"
+        );
 
         set_server_url(Some("   ".to_owned()));
         assert_eq!(server_url(), None);
