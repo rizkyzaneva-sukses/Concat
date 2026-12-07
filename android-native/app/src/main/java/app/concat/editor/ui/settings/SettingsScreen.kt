@@ -28,10 +28,13 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -39,6 +42,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -60,6 +64,9 @@ import app.concat.editor.models.sizeLabel
 import app.concat.editor.ui.Palette
 import app.concat.editor.ui.editor.ModelFacts
 import app.concat.editor.ui.icons.ConcatIcons
+import app.concat.editor.ui.theme.ConcatColors
+import app.concat.editor.update.AppUpdater
+import app.concat.editor.update.UpdateDialog
 import java.io.File
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -119,6 +126,8 @@ fun SettingsScreen(onBack: () -> Unit, model: SettingsViewModel = viewModel()) {
                 ModelRow(info, models.downloads[info.id]?.fraction, onDownload = { model.models.download(info) }, onDelete = { deleting = info })
             }
             if (!models.loaded) item { Text(stringResource(R.string.phoneCommon_loading), color = Palette.muted, fontSize = 12.sp) }
+            item { Heading("Pembaruan Aplikasi") }
+            item { AppUpdatesCard() }
             item { Heading(stringResource(R.string.settings_about)) }
             item {
                 Column(
@@ -226,6 +235,136 @@ private fun LanguageChoice(name: String, chosen: Boolean, onClick: () -> Unit) =
         fontWeight = if (chosen) FontWeight.SemiBold else FontWeight.Normal,
         modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 12.dp),
     )
+
+@Composable
+private fun AppUpdatesCard() {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var checking by remember { mutableStateOf(false) }
+    var statusText by remember { mutableStateOf<String?>(null) }
+    var statusError by remember { mutableStateOf(false) }
+    var availableRelease by remember { mutableStateOf<AppUpdater.UpdateRelease?>(null) }
+    var serverUrl by remember { mutableStateOf(AppUpdater.getServerUrl(context)) }
+    var savedNotice by remember { mutableStateOf(false) }
+
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(Palette.surface)
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = "Versi v${BuildConfig.VERSION_NAME}",
+                    color = Palette.text,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Medium,
+                )
+                Text(
+                    text = if (serverUrl.isBlank()) "Sumber: GitHub Releases" else "Server: $serverUrl",
+                    color = Palette.muted,
+                    fontSize = 12.sp,
+                )
+            }
+            Button(
+                enabled = !checking,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = Palette.accent,
+                    contentColor = ConcatColors.onAccent,
+                ),
+                onClick = {
+                    checking = true
+                    statusText = null
+                    statusError = false
+                    scope.launch {
+                        when (val result = AppUpdater.checkForUpdate(context)) {
+                            is AppUpdater.CheckResult.Available -> {
+                                availableRelease = result.release
+                                statusText = "Versi baru v${result.release.version} tersedia."
+                                statusError = false
+                            }
+                            AppUpdater.CheckResult.UpToDate -> {
+                                statusText = "Aplikasi sudah menggunakan versi terbaru."
+                                statusError = false
+                            }
+                            is AppUpdater.CheckResult.Error -> {
+                                statusText = result.message
+                                statusError = true
+                            }
+                        }
+                        checking = false
+                    }
+                },
+            ) {
+                Text(
+                    text = if (checking) "Memeriksa..." else "Cek Update",
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+        }
+
+        statusText?.let { msg ->
+            Text(
+                text = msg,
+                color = if (statusError) ConcatColors.danger else Palette.accent,
+                fontSize = 12.sp,
+            )
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(
+                text = "Custom Update Server URL (opsional)",
+                color = Palette.muted,
+                fontSize = 12.sp,
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                OutlinedTextField(
+                    value = serverUrl,
+                    onValueChange = {
+                        serverUrl = it
+                        savedNotice = false
+                    },
+                    singleLine = true,
+                    placeholder = {
+                        Text(
+                            text = "https://updates.timkamu.com",
+                            color = Palette.muted,
+                            fontSize = 13.sp,
+                        )
+                    },
+                    modifier = Modifier.weight(1f),
+                )
+                OutlinedButton(
+                    onClick = {
+                        AppUpdater.setServerUrl(context, serverUrl)
+                        serverUrl = AppUpdater.getServerUrl(context)
+                        savedNotice = true
+                    },
+                ) {
+                    Text(if (savedNotice) "Tersimpan" else "Simpan")
+                }
+            }
+        }
+    }
+
+    availableRelease?.let { release ->
+        UpdateDialog(
+            release = release,
+            onDismiss = { availableRelease = null },
+        )
+    }
+}
 
 @Composable
 private fun Heading(text: String) =

@@ -55,7 +55,7 @@ const RETIRED: [&str; 1] = ["softwareGpu"];
 /// voiceover panel's, the server's, each rebound shortcut - which a save
 /// merges entry by entry. Every other value goes whole, the layout above
 /// all: half of one window's docks and half of another's is neither.
-const BY_ENTRY: [&str; 3] = ["voiceover", "server", "keybinds"];
+const BY_ENTRY: [&str; 4] = ["voiceover", "server", "keybinds", "team"];
 
 /// The interface scales Settings > Appearance offers, smallest first, as
 /// percents of the display's own scale. Nothing on the list - and no value
@@ -476,9 +476,42 @@ pub struct Preferences {
     /// means the project's own folder (#750 / #836).
     #[serde(default)]
     pub export_folders: BTreeMap<String, String>,
+    /// Team distribution, brand kit, safe zone, ElevenLabs and AI assistant
+    /// settings; stored locally and never committed to a project.
+    #[serde(default)]
+    pub team: TeamPrefs,
     /// What this run knows of the file; see [`OnDisk`].
     #[serde(skip)]
     disk: OnDisk,
+}
+
+/// Team update server, brand kit sync, ElevenLabs VO and AI assistant
+/// configuration remembered in `settings.json`.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct TeamPrefs {
+    /// Optional custom update server base URL; empty uses GitHub Releases.
+    pub update_server_url: String,
+    /// Optional Team Brand Kit `brand-kit.json` URL; empty uses the default.
+    pub brand_kit_url: String,
+    /// ElevenLabs API key (stored locally only).
+    pub elevenlabs_api_key: String,
+    /// Optional ElevenLabs proxy base URL; empty uses `api.elevenlabs.io`.
+    pub elevenlabs_base_url: String,
+    /// ElevenLabs voice model id; empty uses `eleven_multilingual_v2`.
+    pub elevenlabs_model: String,
+    /// Last chosen ElevenLabs voice id.
+    pub elevenlabs_voice_id: String,
+    /// AI assistant provider: `"gemini"` (default) or `"openai"`.
+    pub ai_provider: String,
+    /// AI assistant API key (stored locally only).
+    pub ai_api_key: String,
+    /// Optional AI model override; empty uses the provider's default.
+    pub ai_model: String,
+    /// Optional AI base URL override for proxy or OpenAI-compatible servers.
+    pub ai_base_url: String,
+    /// Active safe zone overlay guide: 0 Off, 1 TikTok, 2 IG Reels, 3 YT Shorts.
+    pub safe_zone: i32,
 }
 
 /// What a run knows of the settings file: how the settings stood when it

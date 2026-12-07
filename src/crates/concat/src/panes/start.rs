@@ -100,7 +100,7 @@ const SITE: &str = "https://concatapp.com";
 /// Concat's home on the web: its library and its forum.
 const HOME: &str = "https://concatapp.com/";
 /// The repository: the code, the issues, the releases.
-pub const REPOSITORY: &str = "https://github.com/jub0t/Concat";
+pub const REPOSITORY: &str = "https://github.com/rizkyzaneva-sukses/Concat";
 
 /// Where each of the launch screen's links goes, by the name the screen
 /// sends. One table, so a moved page is one line here. Every address is a

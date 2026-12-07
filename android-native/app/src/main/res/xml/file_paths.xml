@@ -5,5 +5,6 @@
      gallery, and the log Settings shares. -->
 <paths>
     <cache-path name="exports" path="exports/" />
+    <cache-path name="updates" path="updates/" />
     <files-path name="logs" path="app.concat.editor/logs/" />
 </paths>

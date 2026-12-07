@@ -2378,7 +2378,11 @@ mod tests {
             }
             paths.insert(card.still);
         }
-        assert_eq!(paths.len(), 7, "each its own");
+        assert_eq!(
+            paths.len(),
+            crate::caption_styles::builtins().len(),
+            "each its own"
+        );
         let _ = std::fs::remove_dir_all(dirs.data.parent().expect("a scratch root"));
     }
 

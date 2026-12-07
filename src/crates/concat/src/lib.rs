@@ -54,6 +54,7 @@ mod close_gate_tests;
 mod panes;
 mod prefs;
 mod presets;
+mod safe_zone;
 mod smoke_export;
 mod source;
 mod speed_ramp;
@@ -100,6 +101,7 @@ use panes::settings::SettingsMsg;
 use panes::sounds::SoundsMsg;
 use panes::speech::SpeechMsg;
 use panes::start::StartMsg;
+use panes::team_ai::TeamAiMsg;
 use panes::timeline::TimelineMsg;
 use panes::voiceover::VoiceoverMsg;
 use studio::{ASPECTS, Models, OUTPUTS, RATES, SIZES, Studio};
@@ -2536,6 +2538,105 @@ fn start(project: Option<std::path::PathBuf>, smoke: Smoke) -> Result<(), slint:
         state.handle(Msg::Settings(SettingsMsg::ModelChooseFile(id.to_string())));
     }));
 
+    // ── Team & AI Studio, startup update prompt, safe zone, and audio tools ──
+    let team_ai = app.global::<TeamAi>();
+    team_ai.on_update_install(on_window!(|state| {
+        state.handle(Msg::TeamAi(TeamAiMsg::InstallUpdate));
+    }));
+    team_ai.on_update_cancel(on_window!(|state| {
+        state.handle(Msg::TeamAi(TeamAiMsg::CancelUpdate));
+    }));
+    team_ai.on_update_dismiss(on_window!(|state| {
+        state.handle(Msg::TeamAi(TeamAiMsg::DismissUpdate));
+    }));
+    team_ai.on_update_check_now(on_window!(|state| {
+        state.handle(Msg::TeamAi(TeamAiMsg::CheckUpdates { manual: true }));
+    }));
+    team_ai.on_safe_zone_changed(on_window!(|state, index: i32| {
+        state.handle(Msg::TeamAi(TeamAiMsg::SafeZoneChanged(index)));
+    }));
+    team_ai.on_open_sheet(on_window!(|state| {
+        state.handle(Msg::TeamAi(TeamAiMsg::Open));
+    }));
+    team_ai.on_close_sheet(on_window!(|state| {
+        state.handle(Msg::TeamAi(TeamAiMsg::Close));
+    }));
+    team_ai.on_tab_changed(on_window!(|state, index: i32| {
+        state.handle(Msg::TeamAi(TeamAiMsg::TabChanged(index)));
+    }));
+    team_ai.on_vo_script_edited(on_window!(|state, text: SharedString| {
+        state.handle(Msg::TeamAi(TeamAiMsg::VoScriptEdited(text.to_string())));
+    }));
+    team_ai.on_vo_load_voices(on_window!(|state| {
+        state.handle(Msg::TeamAi(TeamAiMsg::VoLoadVoices));
+    }));
+    team_ai.on_vo_voice_changed(on_window!(|state, index: i32| {
+        state.handle(Msg::TeamAi(TeamAiMsg::VoVoiceChanged(index)));
+    }));
+    team_ai.on_vo_auto_stabilo_toggled(on_window!(|state, on: bool| {
+        state.handle(Msg::TeamAi(TeamAiMsg::VoAutoStabiloToggled(on)));
+    }));
+    team_ai.on_vo_generate(on_window!(|state| {
+        state.handle(Msg::TeamAi(TeamAiMsg::VoGenerate));
+    }));
+    team_ai.on_ai_cleanup_captions(on_window!(|state| {
+        state.handle(Msg::TeamAi(TeamAiMsg::AiCleanupCaptions));
+    }));
+    team_ai.on_ai_suggest_hooks(on_window!(|state| {
+        state.handle(Msg::TeamAi(TeamAiMsg::AiSuggestHooks));
+    }));
+    team_ai.on_silence_preset_changed(on_window!(|state, index: i32| {
+        state.handle(Msg::TeamAi(TeamAiMsg::SilencePresetChanged(index)));
+    }));
+    team_ai.on_duck_depth_changed(on_window!(|state, index: i32| {
+        state.handle(Msg::TeamAi(TeamAiMsg::DuckDepthChanged(index)));
+    }));
+    team_ai.on_run_auto_silence(on_window!(|state| {
+        state.handle(Msg::TeamAi(TeamAiMsg::RunAutoSilence {
+            clip_id: None,
+            preset: None,
+        }));
+    }));
+    team_ai.on_run_auto_duck(on_window!(|state| {
+        state.handle(Msg::TeamAi(TeamAiMsg::RunAutoDuck { clip_id: None }));
+    }));
+    team_ai.on_update_server_edited(on_window!(|state, text: SharedString| {
+        state.handle(Msg::TeamAi(TeamAiMsg::UpdateServerEdited(text.to_string())));
+    }));
+    team_ai.on_brand_kit_url_edited(on_window!(|state, text: SharedString| {
+        state.handle(Msg::TeamAi(TeamAiMsg::BrandKitUrlEdited(text.to_string())));
+    }));
+    team_ai.on_sync_brand_kit(on_window!(|state| {
+        state.handle(Msg::TeamAi(TeamAiMsg::SyncBrandKit));
+    }));
+    team_ai.on_elevenlabs_key_edited(on_window!(|state, text: SharedString| {
+        state.handle(Msg::TeamAi(TeamAiMsg::ElevenLabsKeyEdited(
+            text.to_string(),
+        )));
+    }));
+    team_ai.on_elevenlabs_base_edited(on_window!(|state, text: SharedString| {
+        state.handle(Msg::TeamAi(TeamAiMsg::ElevenLabsBaseEdited(
+            text.to_string(),
+        )));
+    }));
+    team_ai.on_elevenlabs_model_edited(on_window!(|state, text: SharedString| {
+        state.handle(Msg::TeamAi(TeamAiMsg::ElevenLabsModelEdited(
+            text.to_string(),
+        )));
+    }));
+    team_ai.on_ai_provider_changed(on_window!(|state, index: i32| {
+        state.handle(Msg::TeamAi(TeamAiMsg::AiProviderChanged(index)));
+    }));
+    team_ai.on_ai_key_edited(on_window!(|state, text: SharedString| {
+        state.handle(Msg::TeamAi(TeamAiMsg::AiKeyEdited(text.to_string())));
+    }));
+    team_ai.on_ai_model_edited(on_window!(|state, text: SharedString| {
+        state.handle(Msg::TeamAi(TeamAiMsg::AiModelEdited(text.to_string())));
+    }));
+    team_ai.on_ai_base_edited(on_window!(|state, text: SharedString| {
+        state.handle(Msg::TeamAi(TeamAiMsg::AiBaseEdited(text.to_string())));
+    }));
+
     // ── the tray's sound and word tools ──
     // The tray's panel buttons are toggles: a press opens the panel, or
     // puts it away when it is up.
@@ -3019,6 +3120,12 @@ fn start(project: Option<std::path::PathBuf>, smoke: Smoke) -> Result<(), slint:
     }
 
     {
+        shell
+            .studio
+            .borrow_mut()
+            .handle(Msg::TeamAi(TeamAiMsg::Restore {
+                check_updates: smoke == Smoke::No,
+            }));
         shell.studio.borrow_mut().refresh_art();
         shell.studio.borrow().publish(&app, &shell.models);
     }

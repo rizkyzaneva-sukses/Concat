@@ -27,8 +27,8 @@
 use std::fmt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::sync::OnceLock;
 use std::sync::atomic::AtomicBool;
+use std::sync::{OnceLock, RwLock};
 
 use concat_core::Halt;
 
@@ -36,7 +36,7 @@ use crate::dirs::AppDirs;
 use crate::models;
 
 /// The repository the releases are read from.
-pub const REPO: &str = "jub0t/Concat";
+pub const REPO: &str = "rizkyzaneva-sukses/Concat";
 
 /// The first release with a Version page: the earliest one a person can
 /// come back from, so the earliest one offered.
@@ -44,7 +44,51 @@ pub const FIRST_SWITCHABLE: Version = Version::new(0, 2, 5);
 
 /// GitHub's list of the repository's releases, newest first. A hundred
 /// covers years of releases at this pace.
-const RELEASES_URL: &str = "https://api.github.com/repos/jub0t/Concat/releases?per_page=100";
+const RELEASES_URL: &str =
+    "https://api.github.com/repos/rizkyzaneva-sukses/Concat/releases?per_page=100";
+
+/// Optional self-hosted update server base URL overriding GitHub Releases.
+static CUSTOM_SERVER_URL: RwLock<Option<String>> = RwLock::new(None);
+
+/// Sets an optional custom update server base URL (for example,
+/// `https://updates.myteam.com`). Passing `None` or an empty/whitespace URL
+/// restores the default GitHub Releases source.
+pub fn set_server_url(url: Option<String>) {
+    let normalized = url.and_then(|raw| {
+        let trimmed = raw.trim().trim_end_matches('/');
+        (!trimmed.is_empty()).then(|| trimmed.to_owned())
+    });
+    if let Ok(mut slot) = CUSTOM_SERVER_URL.write() {
+        *slot = normalized;
+    }
+}
+
+/// Returns the active custom update server base URL, if one is configured.
+pub fn server_url() -> Option<String> {
+    CUSTOM_SERVER_URL.read().ok()?.clone()
+}
+
+/// Resolves the releases index URL for an optional custom server base URL.
+fn releases_url_for(custom_base: Option<&str>) -> String {
+    match custom_base {
+        Some(base) => format!("{base}/releases.json"),
+        None => RELEASES_URL.to_owned(),
+    }
+}
+
+/// Resolves the manifest URL for `tag` against an optional custom server base URL.
+fn manifest_url_for(custom_base: Option<&str>, tag: &str) -> String {
+    match custom_base {
+        Some(base) => format!("{base}/{tag}/manifest.json"),
+        None => format!("https://github.com/{REPO}/releases/download/{tag}/manifest.json"),
+    }
+}
+
+/// Where the release list is fetched from (custom server or GitHub Releases).
+pub fn releases_url() -> String {
+    let custom = server_url();
+    releases_url_for(custom.as_deref())
+}
 
 /// A release's number: `0.2.5`. A tag carries a `v` in front of it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -110,6 +154,9 @@ pub struct Release {
     /// The day it was published, `2026-09-24`; empty when GitHub did not
     /// say.
     pub published: String,
+    /// Release notes (changelog) from the release's `body`, trimmed; empty
+    /// when absent.
+    pub notes: String,
 }
 
 /// Reads GitHub's answer to the releases request: the stable releases from
@@ -147,10 +194,17 @@ pub fn releases_from_json(json: &str) -> Result<Vec<Release>, String> {
                 .chars()
                 .take(10)
                 .collect();
+            let notes = entry
+                .get("body")
+                .and_then(serde_json::Value::as_str)
+                .unwrap_or_default()
+                .trim()
+                .to_owned();
             Some(Release {
                 version,
                 tag: tag.to_owned(),
                 published,
+                notes,
             })
         })
         .collect();
@@ -170,9 +224,18 @@ fn github_message(value: &serde_json::Value) -> String {
         )
 }
 
-/// Asks GitHub for the releases; see [`releases_from_json`].
+/// Asks GitHub (or the configured custom update server) for the releases;
+/// see [`releases_from_json`].
 pub fn fetch_releases() -> Result<Vec<Release>, String> {
-    releases_from_json(&get_text(RELEASES_URL)?)
+    releases_from_json(&get_text(&releases_url())?)
+}
+
+/// Returns the newest release in `releases` strictly greater than `current`.
+pub fn latest_available(current: Version, releases: &[Release]) -> Option<&Release> {
+    releases
+        .iter()
+        .filter(|release| release.version > current)
+        .max_by_key(|release| release.version)
 }
 
 /// Where this build sits among the releases.
@@ -413,13 +476,20 @@ pub fn package_from_manifest(
 
 /// Where a release's manifest is.
 pub fn manifest_url(tag: &str) -> String {
-    format!("https://github.com/{REPO}/releases/download/{tag}/manifest.json")
+    let custom = server_url();
+    manifest_url_for(custom.as_deref(), tag)
+}
+
+/// Fetches the raw `manifest.json` text for `tag` from GitHub or the
+/// configured custom update server.
+pub fn fetch_manifest(tag: &str) -> Result<String, String> {
+    get_text(&manifest_url(tag))
 }
 
 /// The package of `kind` for this machine in `release`, from its manifest.
 pub fn fetch_package(release: &Release, kind: PackageKind) -> Result<Package, String> {
     package_from_manifest(
-        &get_text(&manifest_url(&release.tag))?,
+        &fetch_manifest(&release.tag)?,
         std::env::consts::OS,
         std::env::consts::ARCH,
         kind,
@@ -704,11 +774,16 @@ fn detach(command: &mut Command) -> Result<(), String> {
 /// a 403 otherwise.
 fn get_text(url: &str) -> Result<String, String> {
     let agent = format!("Concat/{}", Version::current());
+    let trust = if server_url().is_some() {
+        crate::net::Trust::System
+    } else {
+        crate::net::Trust::Shipped
+    };
     let response = crate::net::get(
         url,
         std::time::Duration::from_secs(20),
         std::time::Duration::from_secs(30),
-        crate::net::Trust::Shipped,
+        trust,
         &|request| {
             request
                 .set("User-Agent", &agent)
@@ -901,9 +976,68 @@ mod tests {
             assert!(!kind.key().is_empty());
         }
         assert_eq!(
-            manifest_url("v0.2.6"),
-            "https://github.com/jub0t/Concat/releases/download/v0.2.6/manifest.json"
+            manifest_url_for(None, "v0.2.6"),
+            "https://github.com/rizkyzaneva-sukses/Concat/releases/download/v0.2.6/manifest.json"
         );
+    }
+
+    #[test]
+    fn release_notes_are_parsed_and_trimmed() {
+        let json = r#"[
+            {"tag_name": "v0.2.9", "draft": false, "prerelease": false, "published_at": "2026-10-05T10:00:00Z", "body": "  ## Apa yang baru\n- Auto-update 1-klik  \n"},
+            {"tag_name": "v0.2.8", "draft": false, "prerelease": false, "published_at": "2026-10-04T10:00:00Z", "body": null},
+            {"tag_name": "v0.2.7", "draft": false, "prerelease": false, "published_at": "2026-10-03T10:00:00Z"}
+        ]"#;
+        let releases = releases_from_json(json).expect("reads");
+        assert_eq!(releases.len(), 3);
+        assert_eq!(releases[0].notes, "## Apa yang baru\n- Auto-update 1-klik");
+        assert_eq!(releases[1].notes, "");
+        assert_eq!(releases[2].notes, "");
+    }
+
+    #[test]
+    fn latest_available_picks_newest_release_above_current() {
+        let releases = releases_from_json(RELEASES).expect("reads");
+        let latest = latest_available(Version::new(0, 2, 5), &releases).expect("newer exists");
+        assert_eq!(latest.version, Version::new(0, 2, 6));
+        assert_eq!(latest_available(Version::new(0, 2, 6), &releases), None);
+        assert_eq!(latest_available(Version::new(0, 2, 7), &releases), None);
+        assert_eq!(latest_available(Version::new(0, 2, 5), &[]), None);
+    }
+
+    #[test]
+    fn custom_server_urls_override_github_and_reset_cleanly() {
+        assert_eq!(
+            releases_url_for(None),
+            "https://api.github.com/repos/rizkyzaneva-sukses/Concat/releases?per_page=100"
+        );
+        assert_eq!(
+            releases_url_for(Some("https://updates.myteam.com")),
+            "https://updates.myteam.com/releases.json"
+        );
+        assert_eq!(
+            manifest_url_for(Some("https://updates.myteam.com"), "v0.2.14"),
+            "https://updates.myteam.com/v0.2.14/manifest.json"
+        );
+
+        set_server_url(Some("  https://updates.myteam.com///  ".to_owned()));
+        assert_eq!(server_url().as_deref(), Some("https://updates.myteam.com"));
+        assert_eq!(releases_url(), "https://updates.myteam.com/releases.json");
+        assert_eq!(
+            manifest_url("v0.2.14"),
+            "https://updates.myteam.com/v0.2.14/manifest.json"
+        );
+
+        set_server_url(Some("   ".to_owned()));
+        assert_eq!(server_url(), None);
+        assert_eq!(releases_url(), RELEASES_URL);
+        assert_eq!(
+            manifest_url("v0.2.14"),
+            "https://github.com/rizkyzaneva-sukses/Concat/releases/download/v0.2.14/manifest.json"
+        );
+
+        set_server_url(None);
+        assert_eq!(server_url(), None);
     }
 
     #[test]

@@ -10,9 +10,11 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.Lifecycle
@@ -25,6 +27,8 @@ import app.concat.editor.ui.projects.ProjectsScreen
 import app.concat.editor.ui.settings.SettingsScreen
 import app.concat.editor.ui.settings.AppLanguage
 import app.concat.editor.ui.theme.ConcatTheme
+import app.concat.editor.update.AppUpdater
+import app.concat.editor.update.UpdateDialog
 import kotlinx.coroutines.launch
 
 /** Three screens: the projects, the editor on one of them, and settings. */
@@ -66,6 +70,15 @@ class MainActivity : ComponentActivity() {
                 // A new editor each time a project opens, even the same one again.
                 var session by rememberSaveable { mutableIntStateOf(0) }
                 var settings by rememberSaveable { mutableStateOf(false) }
+                var availableUpdate by remember { mutableStateOf<AppUpdater.UpdateRelease?>(null) }
+                LaunchedEffect(Unit) {
+                    if (!BuildConfig.SMOKE) {
+                        val result = AppUpdater.checkForUpdate(this@MainActivity)
+                        if (result is AppUpdater.CheckResult.Available) {
+                            availableUpdate = result.release
+                        }
+                    }
+                }
                 val path = open
                 if (path == null && settings) {
                     SettingsScreen(onBack = { settings = false })
@@ -83,6 +96,12 @@ class MainActivity : ComponentActivity() {
                         open = null
                         tool = null
                     }, startTool = tool)
+                }
+                availableUpdate?.let { release ->
+                    UpdateDialog(
+                        release = release,
+                        onDismiss = { availableUpdate = null },
+                    )
                 }
             }
         }

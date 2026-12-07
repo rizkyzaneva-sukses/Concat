@@ -2330,6 +2330,20 @@ impl Studio {
                 "",
                 self.clip_has_sound(clip),
             ));
+            rows.push(action(
+                "auto-silence",
+                "Auto Cut Silence".to_owned(),
+                Glyph::Razor,
+                "",
+                self.clip_has_sound(clip) && !locked,
+            ));
+            rows.push(action(
+                "auto-duck",
+                "Auto Duck BGM".to_owned(),
+                Glyph::Music,
+                "",
+                self.clip_has_sound(clip) && !locked,
+            ));
             rows.push(rule());
             // Voice isolation, both ways, one click each: ticked when it is
             // what the clip plays, and chosen again to play it as recorded

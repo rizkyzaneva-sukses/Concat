@@ -1,0 +1,68 @@
+# Bold uppercase captions with a neon green stabilo highlighter box on the
+# spoken word and a bright yellow accent on keywords.
+format = 1
+
+[caption]
+id = "concat.stabilo-green"
+[caption.names]
+en = "Stabilo Neon"
+id = "Stabilo Hijau"
+
+# The line its card shows, saying what the style does, by language.
+[caption.samples]
+ar = "تظليل أخضر\nنيون لكل كلمة"
+az = "Hər sözə yaşıl\nneon marker"
+bn = "প্রতিটি শব্দে সবুজ\nনিয়ন হাইলাইটার"
+de = "Neongrüner Marker\nauf jedem Wort"
+en = "Neon green box\non every word"
+es = "Resaltador verde\nen cada palabra"
+fa = "هایلایت سبز نئونی\nروی هر کلمه"
+fr = "Surligneur vert\nsur chaque mot"
+he = "מרקר ירוק ניאון\nעל כל מילה"
+hi = "हर शब्द पर\nहरा नियॉन बॉक्स"
+hr = "Neonski zeleni\nmarker na riječi"
+hu = "Neonzöld kiemelő\nminden szón"
+id = "Stabilo hijau\ndi tiap kata"
+it = "Evidenziatore verde\nsu ogni parola"
+ja = "話す言葉に\n蛍光緑マーカー"
+ko = "말하는 단어마다\n형광 초록 박스"
+nl = "Neongroene stift\nop elk woord"
+pl = "Neonowa zieleń\nna każdym słowie"
+"pt-BR" = "Marca-texto verde\nem cada palavra"
+ru = "Неоново-зелёный\nмаркер на слове"
+th = "ไฮไลต์สีเขียวนีออน\nบนทุกคำพูด"
+tr = "Her kelimede\nneonsu yeşil kutu"
+uk = "Неоново-зелений\nмаркер на слові"
+ur = "ہر لفظ پر\nسبز نیون ہائی لائٹر"
+vi = "Bút nhớ xanh\ntrên từng từ"
+"zh-Hans" = "每个词都有\n荧光绿高亮"
+"zh-TW" = "每個詞都有\n螢光綠高亮"
+
+[layout]
+chars_per_line = 22
+lines = 1
+words_per_line = 3
+max_seconds = 2.5
+
+[look]
+font_family = "Hanken Grotesk"
+font_weight = 900
+case = "upper"
+color = "#ffffff"
+outline = "#000000"
+outline_width = 0.006
+shadow = true
+plate_radius = 0.014
+
+[words.spoken]
+plate = "#4ade80"
+color = "#0a0a0a"
+scale = 1.08
+
+[words.keyword]
+color = "#facc15"
+scale = 1.06
+
+[motion]
+kind = "pop"
+seconds = 0.14

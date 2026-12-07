@@ -74,6 +74,8 @@ const BUILTIN_SOURCES: &[&str] = &[
     include_str!("../caption-styles/concat.flash/caption.toml"),
     include_str!("../caption-styles/concat.box/caption.toml"),
     include_str!("../caption-styles/concat.subtle/caption.toml"),
+    include_str!("../caption-styles/concat.stabilo/caption.toml"),
+    include_str!("../caption-styles/concat.stabilo-green/caption.toml"),
 ];
 
 /// One caption style, ready to place captions in.
@@ -634,13 +636,14 @@ mod tests {
     #[test]
     fn every_built_in_loads_and_classic_is_first_and_plain() {
         let builtins = builtins();
-        assert_eq!(builtins.len(), 7);
+        assert_eq!(builtins.len(), 9);
         assert_eq!(builtins[0].id, CLASSIC);
         assert!(builtins[0].look.word_looks.is_none(), "classic is plain");
         for package in builtins {
             assert!(package.builtin);
-            let key = package.name_key.as_deref().unwrap_or_default();
-            assert!(key.starts_with("captionStyle."), "{}", package.id);
+            if let Some(key) = package.name_key.as_deref() {
+                assert!(key.starts_with("captionStyle."), "{}", package.id);
+            }
             assert!(!package.name("en").is_empty());
             assert_eq!(package.name("xx"), package.name("en"));
         }
@@ -653,6 +656,39 @@ mod tests {
         assert!(karaoke.said.is_empty(), "said stays as the caption");
         let pop = find("concat.pop").look.word_looks.clone().unwrap();
         assert_eq!(pop.motion.map(|m| m.kind), Some(WordMotionKind::Pop));
+        let stabilo = find("concat.stabilo");
+        assert_eq!(stabilo.name("en"), "Stabilo");
+        assert_eq!(stabilo.name("id"), "Stabilo Kuning");
+        assert_eq!(stabilo.layout.words_per_line, Some(3));
+        let stabilo_looks = stabilo.look.word_looks.as_ref().unwrap();
+        assert_eq!(
+            stabilo_looks.spoken.plate,
+            Some(Color::rgb(0xfa, 0xcc, 0x15))
+        );
+        assert_eq!(
+            stabilo_looks.spoken.color,
+            Some(Color::rgb(0x11, 0x11, 0x11))
+        );
+        assert_eq!(
+            stabilo_looks.keyword.color,
+            Some(Color::rgb(0x38, 0xbd, 0xf8))
+        );
+        assert_eq!(
+            stabilo_looks.motion.as_ref().map(|m| &m.kind),
+            Some(&WordMotionKind::Pop)
+        );
+        let stabilo_green = find("concat.stabilo-green");
+        assert_eq!(stabilo_green.name("en"), "Stabilo Neon");
+        assert_eq!(stabilo_green.name("id"), "Stabilo Hijau");
+        let stabilo_green_looks = stabilo_green.look.word_looks.as_ref().unwrap();
+        assert_eq!(
+            stabilo_green_looks.spoken.plate,
+            Some(Color::rgb(0x4a, 0xde, 0x80))
+        );
+        assert_eq!(
+            stabilo_green_looks.keyword.color,
+            Some(Color::rgb(0xfa, 0xcc, 0x15))
+        );
         assert!(builtins.iter().any(|p| {
             p.layout.lines == 2
                 && p.look
@@ -782,11 +818,13 @@ order = "shuffle"
         );
         assert_eq!(errors.len(), 1, "{errors:?}");
         let every = all(&dirs);
-        assert_eq!(every.len(), 8);
+        assert_eq!(every.len(), builtins().len() + 1);
         assert_eq!(every[0].id, CLASSIC);
-        assert_eq!(every[7].id, "someone.bold");
+        assert_eq!(every[builtins().len()].id, "someone.bold");
         assert!(find(&dirs, "someone.bold").is_some());
         assert!(find(&dirs, "concat.pop").is_some());
+        assert!(find(&dirs, "concat.stabilo").is_some());
+        assert!(find(&dirs, "concat.stabilo-green").is_some());
         assert!(find(&dirs, "nobody.none").is_none());
     }
 }
