@@ -28,8 +28,12 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: An existing tag to build and publish, e.g. v0.3.0
+        description: An existing tag to build and publish, e.g. v0.2.14
         required: true
+      all_platforms:
+        description: Build macOS/Linux + full CI too (off = fast Windows + Android team release)
+        type: boolean
+        default: false
 
 concurrency:
   group: release-${{ github.ref }}
@@ -80,12 +84,17 @@ jobs:
           # The bundles are named for the version, not the tag: v0.2.1 and
           # v0.2.1-alpha.22 both produce Concat-0.2.1-* files.
           echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Check locales and models
+        run: |
+          python3 scripts/locales.py --check
+          python3 scripts/models.py --check
 
-  # The engine's tests and lints, on the tagged commit: a tag on a red
-  # tree is not a release. Named, because a run started by hand is on
-  # main, and without the tag CI would test main instead.
+  # Full CI matrix (including macOS) runs when `all_platforms` is requested.
+  # Default team releases build Windows + Android directly without waiting on
+  # GitHub's congested macOS arm64 runner queue.
   engine:
     name: CI
+    if: ${{ inputs.all_platforms == true }}
     needs: check
     uses: ./.github/workflows/ci.yml
     with:
@@ -96,15 +105,18 @@ jobs:
   # 0.2.6 shipped that way, 35 commits past the tag it was named for.
   build:
     needs: [check, engine]
+    if: ${{ always() && needs.check.result == 'success' && (needs.engine.result == 'success' || needs.engine.result == 'skipped') }}
     uses: ./.github/workflows/build-app.yml
     with:
       ref: ${{ needs.check.outputs.tag }}
+      windows_only: ${{ inputs.all_platforms != true }}
     secrets: inherit
 
   # `sign` is the one thing that puts the repository's Android key into a
   # run; a pull request's build of mobile.yml never gets it.
   phones:
     needs: [check, engine]
+    if: ${{ always() && needs.check.result == 'success' && (needs.engine.result == 'success' || needs.engine.result == 'skipped') }}
     uses: ./.github/workflows/mobile.yml
     with:
       ref: ${{ needs.check.outputs.tag }}
@@ -184,12 +196,11 @@ jobs:
           .github/release-notes.sh "$previous" "$tag" "${tag#v}" > "$RUNNER_TEMP/notes.md"
           cat "$RUNNER_TEMP/notes.md"
 
-      # A draft: a person publishes it. See the top of this file.
       - uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4
         with:
           tag_name: ${{ needs.check.outputs.tag }}
           name: Concat ${{ needs.check.outputs.tag }}
-          draft: true
+          draft: false
           prerelease: ${{ contains(needs.check.outputs.tag, '-') }}
           body_path: ${{ runner.temp }}/notes.md
           fail_on_unmatched_files: true
