@@ -126,6 +126,7 @@ jobs:
   publish:
     name: Publish release
     needs: [check, build, phones]
+    if: ${{ always() && needs.check.result == 'success' && needs.build.result == 'success' && needs.phones.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:

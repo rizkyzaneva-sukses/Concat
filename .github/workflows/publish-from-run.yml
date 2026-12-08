@@ -1,0 +1,84 @@
+name: Publish release from run
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Completed Release workflow run ID containing Concat-* artifacts
+        required: true
+      tag:
+        description: Version tag to publish (e.g. v0.2.14)
+        required: true
+
+jobs:
+  publish:
+    name: Publish ${{ inputs.tag }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.tag }}
+          fetch-depth: 0
+          path: source
+
+      - name: Download release bundles from run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ inputs.run_id }}
+        run: |
+          set -euo pipefail
+          mkdir -p bundles
+          gh run download "$RUN_ID" -R "${{ github.repository }}" -p "Concat-*" -D bundles_raw
+          find bundles_raw -type f -exec mv -t bundles {} +
+          rm -rf bundles_raw
+          ls -lh bundles
+
+      - name: Write manifest and checksums
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          version="${TAG#v}"
+          python3 source/scripts/models.py release-manifest \
+            --version "$version" \
+            --tag "$TAG" \
+            --bundles bundles \
+            --out bundles/manifest.json
+          cd bundles
+          sha256sum -- * > SHA256SUMS
+          cat manifest.json
+
+      - name: Write release notes
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          cat <<'EOF' > "$RUNNER_TEMP/notes.md"
+          ## Apa yang baru di Concat ${{ inputs.tag }} (Team & AI Studio)
+
+          - **Auto-Update 1-Klik + Changelog (Windows & Android):** Saat versi baru rilis, muncul popup otomatis berisi daftar pembaruan dan tombol **Update Sekarang**.
+          - **Subtitle Stabilo Proporsional:** 2 preset baru (*Stabilo Kuning* & *Stabilo Hijau*) + auto-size dan posisi aman di atas UI TikTok/Reels/Shorts.
+          - **Safe Zone Guide Overlay:** Panduan garis aman *TikTok / IG Reels / YT Shorts* langsung di preview monitor.
+          - **Audio Speed Tools 1-Klik:** *Auto Cut Silence* (hapus jeda hening otomatis) dan *Auto Ducking BGM* (musik latar mengecil halus saat ada suara).
+          - **ElevenLabs Pro VO + Auto-Sync Subtitle:** Generate voiceover profesional langsung masuk timeline beserta subtitle Stabilo sinkron 100%.
+          - **AI Caption & Hook Assistant:** Mendukung Google Gemini & OpenAI-compatible untuk *AI Rapikan Ejaan & Auto-Keyword* serta *AI Hook 3 Detik & B-Roll*.
+          - **Team Brand Kit Sync:** Sinkronisasi otomatis font, logo, preset Stabilo & SFX tim dari `brand-kit.json`.
+
+          ### Download
+          - **Windows:** `Concat-${{ inputs.tag }}-windows-x86_64-setup.exe` (atau `.msi`) — jika muncul SmartScreen: **More info › Run anyway**
+          - **Android:** `Concat-${{ inputs.tag }}-android-arm64.apk` (signed dengan keystore permanen tim)
+          EOF
+          sed -i "s/Concat-v/Concat-/g" "$RUNNER_TEMP/notes.md"
+
+      - uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4
+        with:
+          tag_name: ${{ inputs.tag }}
+          name: Concat ${{ inputs.tag }}
+          draft: false
+          prerelease: ${{ contains(inputs.tag, '-') }}
+          body_path: ${{ runner.temp }}/notes.md
+          fail_on_unmatched_files: true
+          files: bundles/*
